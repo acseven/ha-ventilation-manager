@@ -1,0 +1,124 @@
+"""Subentry data -> engine Config (no Home Assistant needed)."""
+
+from datetime import UTC, time, timedelta
+
+import pytest
+
+from custom_components.ventilation_manager.engine.model import (
+    BypassConfig,
+    PeakRule,
+    Speed,
+    Window,
+)
+from custom_components.ventilation_manager.entry_config import Incomplete, build, validate
+
+UNIT = {"climate_entity": "climate.vent_unit_1"}  # entry data
+DRY = ["sensor.room_a_rh", "sensor.room_b_rh", "sensor.room_c_rh"]
+
+
+def wet(name: str, on: float = 10.0, off: float = 6.0, **kw) -> tuple[str, dict]:
+    d = {"room": name, "humidity_sensor": f"sensor.{name.lower()}_rh"}
+    return ("wet_room", d | {"on_above": on, "off_below": off} | kw)
+
+
+def test_defaults_match_the_engine() -> None:
+    house = ("house", {"room_sensors": DRY[:2], "slow_room_sensors": DRY[2:]})
+    cfg, b = build(UNIT, [wet("WC"), wet("Kitchen", 8.0, 4.0), house], UTC)
+    assert cfg.wet_rooms == {"wc": PeakRule(10.0, 6.0), "kitchen": PeakRule(8.0, 4.0)}
+    assert cfg.peak_night == Window(time(22), time(8)) and cfg.peak_night_speed is Speed.MEDIUM
+    assert cfg.quiet_hours == Window(time(22), time(7))
+    assert cfg.max_age == timedelta(minutes=45) and cfg.min_rooms == 4
+    assert cfg.room_max_age == {
+        "wc": timedelta(minutes=45),
+        "kitchen": timedelta(minutes=45),
+        **{d: timedelta(minutes=45) for d in DRY[:2]},
+        "sensor.room_c_rh": timedelta(hours=5),
+    }
+    assert cfg.input_max_age["outdoor_weather"] == timedelta(minutes=60)
+    assert (cfg.house_start_delta, cfg.house_hold_delta) == (2.0, 0.7)
+    assert cfg.house_confirm == timedelta(minutes=30)
+    assert b.rooms == {"wc": "sensor.wc_rh", "kitchen": "sensor.kitchen_rh"} | {d: d for d in DRY}
+    assert b.climate == "climate.vent_unit_1" and b.weather is None
+
+
+def test_bypass_defaults_match_the_engine() -> None:
+    house = ("house", {"room_sensors": DRY})
+    cfg, b = build(UNIT, [wet("WC"), house], UTC)
+    assert cfg.bypass is None and b.bypass_position is None
+    bypass = ("bypass", {"bypass_position_sensor": "binary_sensor.bypass", "open_command": "x"})
+    cfg, b = build(UNIT, [wet("WC"), house, bypass], UTC)
+    assert cfg.bypass == BypassConfig()
+    assert (b.bypass_position, b.bypass_open, b.bypass_auto) == ("binary_sensor.bypass", "x", None)
+
+
+def test_schedule_and_outside_values() -> None:
+    sched = ("schedule", {"quiet_start": "23:00:00", "peak_night_speed": "low"})
+    outside = ("outside", {"weather_entity": "weather.home_a", "weather_max_age": 90})
+    house = ("house", {"room_sensors": DRY, "min_rooms": 3})
+    cfg, b = build(UNIT, [sched, outside, house], UTC)
+    assert cfg.quiet_hours == Window(time(23), time(7)) and cfg.peak_night_speed is Speed.LOW
+    assert cfg.input_max_age["outdoor_weather"] == timedelta(minutes=90)
+    assert b.weather == "weather.home_a"
+
+
+def test_house_max_age_is_for_room_sensors_only() -> None:
+    house = ("house", {"room_sensors": DRY, "max_age": 20})
+    cfg, _ = build(UNIT, [wet("WC"), house], UTC)
+    assert all(cfg.room_max_age[d] == timedelta(minutes=20) for d in DRY)
+    # The unit inputs keep the engine default.
+    assert cfg.age("unit_speed") == timedelta(minutes=60)
+    assert cfg.age("unit_fault") == timedelta(minutes=45)
+    assert cfg.age("indoor_temp") == timedelta(minutes=45)
+
+
+HOUSE = ("house", {"room_sensors": DRY})
+
+
+@pytest.mark.parametrize(
+    ("subs", "match"),
+    [
+        ([wet("WC"), wet("wc"), HOUSE], "room 'wc' configured twice"),
+        ([HOUSE, HOUSE], "more than one house subentry"),
+        ([wet("WC", 5.0, 6.0), HOUSE], "off_below"),
+        ([wet("WC"), wet("Bath", humidity_sensor="sensor.wc_rh"), HOUSE], "sensor.wc_rh"),
+        ([wet("A", humidity_sensor=DRY[0]), HOUSE], "sensor.room_a_rh configured twice"),
+    ],
+)
+def test_build_errors(subs, match: str) -> None:
+    with pytest.raises(ValueError, match=match) as err:
+        build(UNIT, subs, UTC)
+    assert not isinstance(err.value, Incomplete)
+
+
+@pytest.mark.parametrize(
+    ("subs", "match"),
+    [
+        ([wet("WC"), wet("Kitchen")], "no house configured"),
+        ([wet("WC"), ("house", {"room_sensors": DRY[:2]})], "min_rooms 4 > 3 configured rooms"),
+    ],
+)
+def test_build_incomplete(subs, match: str) -> None:
+    with pytest.raises(Incomplete, match=match):
+        build(UNIT, subs, UTC)
+
+
+def test_validate() -> None:
+    assert validate("wet_room", wet("WC")[1]) is None
+    assert validate("wet_room", wet(" ")[1]) == "invalid_room"
+    assert validate("wet_room", wet("WC", 5.0, 6.0)[1]) == "off_above_on"
+    assert validate("house", {"start_delta": 0.5}) == "hold_above_start"
+
+
+def test_translations_en_and_pt_have_the_same_keys() -> None:
+    import json
+    from pathlib import Path
+
+    def keys(d: dict, prefix: str = "") -> set[str]:
+        out = set()
+        for k, v in d.items():
+            out |= keys(v, f"{prefix}{k}.") if isinstance(v, dict) else {prefix + k}
+        return out
+
+    t = Path(__file__).parent.parent / "custom_components/ventilation_manager/translations"
+    en, pt = (json.loads((t / f"{n}.json").read_text()) for n in ("en", "pt"))
+    assert keys(en) == keys(pt)

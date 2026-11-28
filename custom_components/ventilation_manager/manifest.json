@@ -1,0 +1,14 @@
+{
+  "domain": "ventilation_manager",
+  "name": "Ventilation Manager",
+  "after_dependencies": ["ramses_cc"],
+  "codeowners": ["@acseven"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/acseven/ha-ventilation-manager",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/acseven/ha-ventilation-manager/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

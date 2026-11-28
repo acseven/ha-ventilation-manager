@@ -1,0 +1,346 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Ventilation unit",
+        "data": {
+          "name": "Name",
+          "climate_entity": "Unit climate entity",
+          "remote_entity": "Unit remote (commands)",
+          "indoor_temp_sensor": "Indoor temperature sensor",
+          "silence_minutes": "Unit silent (minutes before a repair issue)"
+        }
+      },
+      "reconfigure": {
+        "title": "Ventilation unit",
+        "data": {
+          "climate_entity": "Unit climate entity",
+          "remote_entity": "Unit remote (commands)",
+          "indoor_temp_sensor": "Indoor temperature sensor",
+          "silence_minutes": "Unit silent (minutes before a repair issue)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This unit is already configured.",
+      "reconfigure_successful": "Saved."
+    }
+  },
+  "config_subentries": {
+    "wet_room": {
+      "entry_type": "Wet room",
+      "initiate_flow": {
+        "user": "Add wet room"
+      },
+      "step": {
+        "user": {
+          "title": "Wet room",
+          "data": {
+            "room": "Room name",
+            "humidity_sensor": "Humidity sensor",
+            "on_above": "Peak starts above the baseline by (pp)",
+            "off_below": "Peak clears below the baseline by (pp)",
+            "max_age": "Max age of a reading"
+          }
+        },
+        "reconfigure": {
+          "title": "Wet room",
+          "data": {
+            "room": "Room name",
+            "humidity_sensor": "Humidity sensor",
+            "on_above": "Peak starts above the baseline by (pp)",
+            "off_below": "Peak clears below the baseline by (pp)",
+            "max_age": "Max age of a reading"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "house": {
+      "entry_type": "House",
+      "initiate_flow": {
+        "user": "Add house"
+      },
+      "step": {
+        "user": {
+          "title": "House humidity",
+          "data": {
+            "room_sensors": "Room humidity sensors",
+            "slow_room_sensors": "Slow sensors (report only on change)",
+            "max_age": "Max age of a room sensor reading",
+            "slow_max_age": "Max age of a slow sensor",
+            "min_rooms": "Rooms needed for the house mean",
+            "start_delta": "House boost starts above Δ",
+            "hold_delta": "House boost holds while Δ above",
+            "confirm": "Start confirmation time"
+          }
+        },
+        "reconfigure": {
+          "title": "House humidity",
+          "data": {
+            "room_sensors": "Room humidity sensors",
+            "slow_room_sensors": "Slow sensors (report only on change)",
+            "max_age": "Max age of a room sensor reading",
+            "slow_max_age": "Max age of a slow sensor",
+            "min_rooms": "Rooms needed for the house mean",
+            "start_delta": "House boost starts above Δ",
+            "hold_delta": "House boost holds while Δ above",
+            "confirm": "Start confirmation time"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "outside": {
+      "entry_type": "Outside",
+      "initiate_flow": {
+        "user": "Add outside"
+      },
+      "step": {
+        "user": {
+          "title": "Outside air",
+          "data": {
+            "outdoor_rh_sensor": "Unit outdoor humidity sensor",
+            "outdoor_temp_sensor": "Unit outdoor temperature sensor",
+            "max_age": "Max age of a reading",
+            "weather_entity": "Weather source (fallback)",
+            "weather_max_age": "Max age of the weather source"
+          }
+        },
+        "reconfigure": {
+          "title": "Outside air",
+          "data": {
+            "outdoor_rh_sensor": "Unit outdoor humidity sensor",
+            "outdoor_temp_sensor": "Unit outdoor temperature sensor",
+            "max_age": "Max age of a reading",
+            "weather_entity": "Weather source (fallback)",
+            "weather_max_age": "Max age of the weather source"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "schedule": {
+      "entry_type": "Schedule",
+      "initiate_flow": {
+        "user": "Add schedule"
+      },
+      "step": {
+        "user": {
+          "title": "Schedule",
+          "data": {
+            "quiet_start": "Quiet hours start",
+            "quiet_end": "Quiet hours end",
+            "peak_night_start": "Night peak window start",
+            "peak_night_end": "Night peak window end",
+            "peak_night_speed": "Peak speed at night"
+          }
+        },
+        "reconfigure": {
+          "title": "Schedule",
+          "data": {
+            "quiet_start": "Quiet hours start",
+            "quiet_end": "Quiet hours end",
+            "peak_night_start": "Night peak window start",
+            "peak_night_end": "Night peak window end",
+            "peak_night_speed": "Peak speed at night"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
+    },
+    "bypass": {
+      "entry_type": "Bypass (free cooling)",
+      "initiate_flow": {
+        "user": "Add bypass"
+      },
+      "step": {
+        "user": {
+          "title": "Bypass (free cooling)",
+          "data": {
+            "bypass_position_sensor": "Bypass position sensor",
+            "setpoint": "Open above indoor temperature (°C)",
+            "margin": "Outside cooler than inside by at least (K)",
+            "min_outdoor": "Never open below outdoor temperature (°C)",
+            "open_command": "Remote command: open bypass",
+            "auto_command": "Remote command: bypass to Auto",
+            "daily_release": "Set bypass to Auto at 07:00"
+          }
+        },
+        "reconfigure": {
+          "title": "Bypass (free cooling)",
+          "data": {
+            "bypass_position_sensor": "Bypass position sensor",
+            "setpoint": "Open above indoor temperature (°C)",
+            "margin": "Outside cooler than inside by at least (K)",
+            "min_outdoor": "Never open below outdoor temperature (°C)",
+            "open_command": "Remote command: open bypass",
+            "auto_command": "Remote command: bypass to Auto",
+            "daily_release": "Set bypass to Auto at 07:00"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
+    }
+  },
+  "selector": {
+    "speed": {
+      "options": {
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_config": {
+      "message": "Invalid configuration: {error}"
+    },
+    "read_only": {
+      "message": "Speed control is off in this version: the integration only shows its decisions."
+    },
+    "not_running": {
+      "message": "This entry is not configured yet: add its rooms first."
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Control mode",
+        "state": {
+          "auto": "Auto",
+          "manual": "Manual",
+          "holiday": "Holiday"
+        }
+      }
+    },
+    "sensor": {
+      "reason": {
+        "name": "Reason"
+      },
+      "bypass": {
+        "name": "Bypass",
+        "state": {
+          "open": "open",
+          "auto": "auto",
+          "hold": "hold"
+        }
+      }
+    },
+    "binary_sensor": {
+      "house_humid": {
+        "name": "House humid"
+      },
+      "peak": {
+        "name": "Humidity peak"
+      }
+    },
+    "fan": {
+      "unit": {
+        "name": "Unit speed",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "low": "Low",
+              "medium": "Medium",
+              "high": "High",
+              "boost": "Boost"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "set_manual": {
+      "name": "Hold (manual)",
+      "description": "Stop the automatic decisions for a while.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Unit",
+          "description": "The ventilation unit."
+        },
+        "minutes": {
+          "name": "Duration",
+          "description": "How long to hold, in minutes."
+        }
+      }
+    },
+    "clear_manual": {
+      "name": "Clear the hold",
+      "description": "Resume the automatic decisions now.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Unit",
+          "description": "The ventilation unit."
+        }
+      }
+    },
+    "get_decisions": {
+      "name": "Get the decisions",
+      "description": "Return the recent decisions (newest last).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Unit",
+          "description": "The ventilation unit."
+        }
+      }
+    }
+  },
+  "issues": {
+    "unit_silent": {
+      "title": "{name}: the ventilation unit is silent",
+      "description": "The unit has not reported for more than {minutes} minutes. The integration holds its decisions until the unit reports again. Check the unit and its radio gateway. This issue clears itself when the unit reports."
+    }
+  }
+}

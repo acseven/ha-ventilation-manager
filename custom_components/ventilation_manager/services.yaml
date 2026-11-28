@@ -1,0 +1,29 @@
+set_manual:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ventilation_manager
+    minutes:
+      required: true
+      default: 60
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+clear_manual:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ventilation_manager
+get_decisions:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: ventilation_manager

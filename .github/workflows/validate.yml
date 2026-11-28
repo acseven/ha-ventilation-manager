@@ -1,0 +1,51 @@
+# HACS (strict: no ignored checks) and hassfest validation of the integration.
+name: Validate
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  hacs:
+    name: HACS
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # HACS validates public repositories only. A schedule event has no repository object in
+      # its payload, so ask the API: this guard works for every trigger.
+      - name: Repository visibility
+        id: visibility
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: echo "private=$(gh api "repos/$REPO" --jq .private)" >> "$GITHUB_OUTPUT"
+      - name: Skip while private
+        if: steps.visibility.outputs.private != 'false'
+        run: echo "::notice::Repository is private; HACS validation skipped."
+      # The SHA pins action.yml only; it runs the mutable image ghcr.io/hacs/action:main
+      # (accepted: no secrets, read-only token, no pull_request_target).
+      # It checks the default branch through the GitHub API, not the PR head.
+      - uses: hacs/action@1ebf01c408f29afcb6406bd431bc98fd8cbb15aa # main, 2026-06-08
+        if: steps.visibility.outputs.private == 'false'
+        with:
+          category: integration
+          comment: "false" # read-only token: no PR comment
+
+  hassfest:
+    name: hassfest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The SHA pins action.yml only; it runs the mutable image ghcr.io/home-assistant/hassfest
+      # (accepted: no secrets, read-only token, no pull_request_target).
+      - uses: home-assistant/actions/hassfest@86d4564712fa02543c808e3a693dd04f9d3f8361 # 2026-10-26

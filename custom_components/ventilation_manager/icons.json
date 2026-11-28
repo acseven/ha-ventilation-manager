@@ -1,0 +1,41 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "house_humid": {
+        "default": "mdi:home-percent"
+      },
+      "peak": {
+        "default": "mdi:water-alert"
+      }
+    },
+    "fan": {
+      "unit": {
+        "default": "mdi:hvac"
+      }
+    },
+    "select": {
+      "mode": {
+        "default": "mdi:cog-transfer"
+      }
+    },
+    "sensor": {
+      "reason": {
+        "default": "mdi:text-box-outline"
+      },
+      "bypass": {
+        "default": "mdi:valve"
+      }
+    }
+  },
+  "services": {
+    "set_manual": {
+      "service": "mdi:hand-back-right"
+    },
+    "clear_manual": {
+      "service": "mdi:refresh-auto"
+    },
+    "get_decisions": {
+      "service": "mdi:history"
+    }
+  }
+}

@@ -1,0 +1,249 @@
+"""Subentry data -> engine `Config` and entity bindings. No Home Assistant imports.
+
+Subentry data is plain JSON: durations in minutes, times as "HH:MM:SS". The defaults come
+from the engine `Config` defaults.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from datetime import time, timedelta, tzinfo
+from typing import Any
+
+from .const import (
+    CONF_AUTO_CMD,
+    CONF_BYPASS_POSITION,
+    CONF_CLIMATE,
+    CONF_CONFIRM,
+    CONF_DAILY_RELEASE,
+    CONF_HOLD_DELTA,
+    CONF_INDOOR_TEMP,
+    CONF_MARGIN,
+    CONF_MAX_AGE,
+    CONF_MIN_OUTDOOR,
+    CONF_MIN_ROOMS,
+    CONF_NIGHT_END,
+    CONF_NIGHT_SPEED,
+    CONF_NIGHT_START,
+    CONF_OFF_BELOW,
+    CONF_ON_ABOVE,
+    CONF_OPEN_CMD,
+    CONF_OUT_RH,
+    CONF_OUT_TEMP,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
+    CONF_REMOTE,
+    CONF_ROOM,
+    CONF_ROOMS,
+    CONF_SENSOR,
+    CONF_SETPOINT,
+    CONF_SILENCE,
+    CONF_SLOW_MAX_AGE,
+    CONF_SLOW_ROOMS,
+    CONF_START_DELTA,
+    CONF_WEATHER,
+    CONF_WEATHER_MAX_AGE,
+    SINGLE,
+    SUB_BYPASS,
+    SUB_HOUSE,
+    SUB_OUTSIDE,
+    SUB_SCHEDULE,
+    SUB_WET_ROOM,
+)
+from .engine.model import BypassConfig, Config, PeakRule, Speed, Window
+
+_D = Config()
+_B = BypassConfig()
+
+
+def _min(td: timedelta) -> int:
+    return int(td.total_seconds() // 60)
+
+
+def _hms(t: time) -> str:
+    return t.strftime("%H:%M:%S")
+
+
+# Unit silence: no report for this long raises a repair issue. The export's p99 report gap
+# is 110 min.
+SILENCE_DEFAULT = 120
+
+# Form defaults per subentry type (the engine defaults; the PR #5 stale limits).
+DEFAULTS: Mapping[str, Mapping[str, Any]] = {
+    SUB_WET_ROOM: {
+        CONF_ON_ABOVE: _D.wet_rooms["wc"].on_above,
+        CONF_OFF_BELOW: _D.wet_rooms["wc"].off_below,
+        CONF_MAX_AGE: _min(_D.max_age),
+    },
+    SUB_HOUSE: {
+        CONF_SLOW_ROOMS: [],
+        CONF_SLOW_MAX_AGE: _min(_D.room_max_age["living"]),
+        CONF_MAX_AGE: _min(_D.max_age),
+        CONF_MIN_ROOMS: _D.min_rooms,
+        CONF_START_DELTA: _D.house_start_delta,
+        CONF_HOLD_DELTA: _D.house_hold_delta,
+        CONF_CONFIRM: _min(_D.house_confirm),
+    },
+    SUB_OUTSIDE: {
+        CONF_MAX_AGE: _min(_D.max_age),
+        CONF_WEATHER_MAX_AGE: _min(_D.input_max_age["outdoor_weather"]),
+    },
+    SUB_SCHEDULE: {
+        CONF_QUIET_START: _hms(_D.quiet_hours.start),
+        CONF_QUIET_END: _hms(_D.quiet_hours.end),
+        CONF_NIGHT_START: _hms(_D.peak_night.start),
+        CONF_NIGHT_END: _hms(_D.peak_night.end),
+        CONF_NIGHT_SPEED: str(_D.peak_night_speed),
+    },
+    SUB_BYPASS: {
+        CONF_SETPOINT: _B.setpoint,
+        CONF_MARGIN: _B.margin,
+        CONF_MIN_OUTDOOR: _B.min_outdoor,
+        CONF_DAILY_RELEASE: _B.daily_release,
+    },
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Bindings:
+    """Which entity feeds which engine input. Room keys are the engine room names."""
+
+    climate: str
+    remote: str | None
+    indoor_temp: str | None
+    rooms: Mapping[str, str]  # room -> humidity sensor
+    outdoor_rh: str | None
+    outdoor_temp: str | None
+    weather: str | None
+    silence: timedelta = timedelta(minutes=SILENCE_DEFAULT)
+    bypass_position: str | None = None
+    bypass_open: str | None = None  # remote command names
+    bypass_auto: str | None = None
+
+
+def room_key(name: str) -> str:
+    """Engine room name of a wet room: its name, lower case, spaces as `_`."""
+    return "_".join(name.lower().split())
+
+
+def _get(data: Mapping[str, Any], kind: str, key: str) -> Any:
+    return data.get(key, DEFAULTS[kind].get(key))
+
+
+def _minutes(data: Mapping[str, Any], kind: str, key: str) -> timedelta:
+    return timedelta(minutes=float(_get(data, kind, key)))
+
+
+def _time(data: Mapping[str, Any], kind: str, key: str) -> time:
+    return time.fromisoformat(_get(data, kind, key))
+
+
+class Incomplete(ValueError):
+    """The config is valid so far but not complete: no house subentry, or fewer rooms than
+    `min_rooms`. Setup stays idle until more subentries are added."""
+
+
+def build(
+    unit: Mapping[str, Any], subentries: Iterable[tuple[str, Mapping[str, Any]]], tz: tzinfo
+) -> tuple[Config, Bindings]:
+    """Build the engine config and the bindings from the entry data (`unit`) and the
+    subentries. Raise `Incomplete` (see there), or ValueError on a config the engine cannot
+    run: a repeated room or sensor, or a `Config` error.
+    """
+    single: dict[str, Mapping[str, Any]] = {}
+    wet: list[Mapping[str, Any]] = []
+    for kind, data in subentries:
+        if kind == SUB_WET_ROOM:
+            wet.append(data)
+        elif kind in SINGLE:
+            if kind in single:
+                raise ValueError(f"more than one {kind} subentry")
+            single[kind] = data
+    house = single.get(SUB_HOUSE, {})
+    outside = single.get(SUB_OUTSIDE, {})
+    sched = single.get(SUB_SCHEDULE, {})
+    bypass = single.get(SUB_BYPASS)
+
+    rooms: dict[str, str] = {}
+    room_max_age: dict[str, timedelta] = {}
+    rules: dict[str, PeakRule] = {}
+    for w in wet:
+        key = room_key(w[CONF_ROOM])
+        if key in rooms:
+            raise ValueError(f"room {key!r} configured twice")
+        if w[CONF_SENSOR] in rooms.values():
+            raise ValueError(f"sensor {w[CONF_SENSOR]} configured twice")
+        rooms[key] = w[CONF_SENSOR]
+        rules[key] = PeakRule(float(w[CONF_ON_ABOVE]), float(w[CONF_OFF_BELOW]))
+        room_max_age[key] = _minutes(w, SUB_WET_ROOM, CONF_MAX_AGE)
+    # Dry rooms are keyed by their sensor's entity id; a slow sensor gets the slow limit.
+    slow = set(_get(house, SUB_HOUSE, CONF_SLOW_ROOMS))
+    for sensor in dict.fromkeys([*house.get(CONF_ROOMS, []), *slow]):
+        if sensor in rooms.values():
+            raise ValueError(f"sensor {sensor} configured twice")
+        rooms[sensor] = sensor
+        key = CONF_SLOW_MAX_AGE if sensor in slow else CONF_MAX_AGE
+        room_max_age[sensor] = _minutes(house, SUB_HOUSE, key)
+
+    cfg = Config(
+        tz=tz,
+        wet_rooms=rules,
+        house_start_delta=float(_get(house, SUB_HOUSE, CONF_START_DELTA)),
+        house_hold_delta=float(_get(house, SUB_HOUSE, CONF_HOLD_DELTA)),
+        house_confirm=_minutes(house, SUB_HOUSE, CONF_CONFIRM),
+        quiet_hours=Window(
+            _time(sched, SUB_SCHEDULE, CONF_QUIET_START), _time(sched, SUB_SCHEDULE, CONF_QUIET_END)
+        ),
+        peak_night=Window(
+            _time(sched, SUB_SCHEDULE, CONF_NIGHT_START), _time(sched, SUB_SCHEDULE, CONF_NIGHT_END)
+        ),
+        peak_night_speed=Speed(_get(sched, SUB_SCHEDULE, CONF_NIGHT_SPEED)),
+        room_max_age=room_max_age,
+        input_max_age={
+            **_D.input_max_age,
+            "outdoor_unit": _minutes(outside, SUB_OUTSIDE, CONF_MAX_AGE),
+            "outdoor_weather": _minutes(outside, SUB_OUTSIDE, CONF_WEATHER_MAX_AGE),
+        },
+        min_rooms=int(_get(house, SUB_HOUSE, CONF_MIN_ROOMS)),
+        bypass=None
+        if bypass is None
+        else BypassConfig(
+            setpoint=float(_get(bypass, SUB_BYPASS, CONF_SETPOINT)),
+            margin=float(_get(bypass, SUB_BYPASS, CONF_MARGIN)),
+            min_outdoor=float(_get(bypass, SUB_BYPASS, CONF_MIN_OUTDOOR)),
+            daily_release=bool(_get(bypass, SUB_BYPASS, CONF_DAILY_RELEASE)),
+        ),
+    )
+    if SUB_HOUSE not in single:
+        raise Incomplete("no house configured")
+    try:
+        cfg.check_rooms(rooms)  # room_max_age and wet rooms are rooms: only min_rooms fails
+    except ValueError as err:
+        raise Incomplete(str(err)) from err
+    return cfg, Bindings(
+        climate=unit[CONF_CLIMATE],
+        remote=unit.get(CONF_REMOTE),
+        indoor_temp=unit.get(CONF_INDOOR_TEMP),
+        rooms=rooms,
+        outdoor_rh=outside.get(CONF_OUT_RH),
+        outdoor_temp=outside.get(CONF_OUT_TEMP),
+        weather=outside.get(CONF_WEATHER),
+        silence=timedelta(minutes=float(unit.get(CONF_SILENCE, SILENCE_DEFAULT))),
+        bypass_position=(bypass or {}).get(CONF_BYPASS_POSITION),
+        bypass_open=(bypass or {}).get(CONF_OPEN_CMD),
+        bypass_auto=(bypass or {}).get(CONF_AUTO_CMD),
+    )
+
+
+def validate(kind: str, data: Mapping[str, Any]) -> str | None:
+    """Form check of one subentry on its own. Returns an error key or None."""
+    if kind == SUB_WET_ROOM:
+        if not room_key(data.get(CONF_ROOM, "")):
+            return "invalid_room"
+        if float(data[CONF_OFF_BELOW]) > float(data[CONF_ON_ABOVE]):
+            return "off_above_on"
+    # min_rooms against the room count needs the wet rooms too: the setup check reports it.
+    if kind == SUB_HOUSE and float(_get(data, kind, CONF_HOLD_DELTA)) > float(
+        _get(data, kind, CONF_START_DELTA)
+    ):
+        return "hold_above_start"
+    return None

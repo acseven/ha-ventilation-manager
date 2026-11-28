@@ -1,0 +1,346 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Unidade de ventilação",
+        "data": {
+          "name": "Nome",
+          "climate_entity": "Entidade climate da unidade",
+          "remote_entity": "Remote da unidade (comandos)",
+          "indoor_temp_sensor": "Sensor de temperatura interior",
+          "silence_minutes": "Unidade em silêncio (minutos até um aviso de reparação)"
+        }
+      },
+      "reconfigure": {
+        "title": "Unidade de ventilação",
+        "data": {
+          "climate_entity": "Entidade climate da unidade",
+          "remote_entity": "Remote da unidade (comandos)",
+          "indoor_temp_sensor": "Sensor de temperatura interior",
+          "silence_minutes": "Unidade em silêncio (minutos até um aviso de reparação)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Esta unidade já está configurada.",
+      "reconfigure_successful": "Guardado."
+    }
+  },
+  "config_subentries": {
+    "wet_room": {
+      "entry_type": "Divisão húmida",
+      "initiate_flow": {
+        "user": "Adicionar divisão húmida"
+      },
+      "step": {
+        "user": {
+          "title": "Divisão húmida",
+          "data": {
+            "room": "Nome da divisão",
+            "humidity_sensor": "Sensor de humidade",
+            "on_above": "Pico começa acima da referência em (pp)",
+            "off_below": "Pico termina abaixo da referência em (pp)",
+            "max_age": "Idade máxima de uma leitura"
+          }
+        },
+        "reconfigure": {
+          "title": "Divisão húmida",
+          "data": {
+            "room": "Nome da divisão",
+            "humidity_sensor": "Sensor de humidade",
+            "on_above": "Pico começa acima da referência em (pp)",
+            "off_below": "Pico termina abaixo da referência em (pp)",
+            "max_age": "Idade máxima de uma leitura"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
+    },
+    "house": {
+      "entry_type": "Casa",
+      "initiate_flow": {
+        "user": "Adicionar casa"
+      },
+      "step": {
+        "user": {
+          "title": "Humidade da casa",
+          "data": {
+            "room_sensors": "Sensores de humidade das divisões",
+            "slow_room_sensors": "Sensores lentos (só reportam quando mudam)",
+            "max_age": "Idade máxima de uma leitura dos sensores das divisões",
+            "slow_max_age": "Idade máxima de um sensor lento",
+            "min_rooms": "Divisões necessárias para a média da casa",
+            "start_delta": "Boost da casa começa acima de Δ",
+            "hold_delta": "Boost da casa mantém-se enquanto Δ acima de",
+            "confirm": "Tempo de confirmação do arranque"
+          }
+        },
+        "reconfigure": {
+          "title": "Humidade da casa",
+          "data": {
+            "room_sensors": "Sensores de humidade das divisões",
+            "slow_room_sensors": "Sensores lentos (só reportam quando mudam)",
+            "max_age": "Idade máxima de uma leitura dos sensores das divisões",
+            "slow_max_age": "Idade máxima de um sensor lento",
+            "min_rooms": "Divisões necessárias para a média da casa",
+            "start_delta": "Boost da casa começa acima de Δ",
+            "hold_delta": "Boost da casa mantém-se enquanto Δ acima de",
+            "confirm": "Tempo de confirmação do arranque"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
+    },
+    "outside": {
+      "entry_type": "Exterior",
+      "initiate_flow": {
+        "user": "Adicionar exterior"
+      },
+      "step": {
+        "user": {
+          "title": "Ar exterior",
+          "data": {
+            "outdoor_rh_sensor": "Sensor de humidade exterior da unidade",
+            "outdoor_temp_sensor": "Sensor de temperatura exterior da unidade",
+            "max_age": "Idade máxima de uma leitura",
+            "weather_entity": "Fonte meteorológica (alternativa)",
+            "weather_max_age": "Idade máxima da fonte meteorológica"
+          }
+        },
+        "reconfigure": {
+          "title": "Ar exterior",
+          "data": {
+            "outdoor_rh_sensor": "Sensor de humidade exterior da unidade",
+            "outdoor_temp_sensor": "Sensor de temperatura exterior da unidade",
+            "max_age": "Idade máxima de uma leitura",
+            "weather_entity": "Fonte meteorológica (alternativa)",
+            "weather_max_age": "Idade máxima da fonte meteorológica"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
+    },
+    "schedule": {
+      "entry_type": "Horário",
+      "initiate_flow": {
+        "user": "Adicionar horário"
+      },
+      "step": {
+        "user": {
+          "title": "Horário",
+          "data": {
+            "quiet_start": "Início das horas de silêncio",
+            "quiet_end": "Fim das horas de silêncio",
+            "peak_night_start": "Início da janela noturna dos picos",
+            "peak_night_end": "Fim da janela noturna dos picos",
+            "peak_night_speed": "Velocidade dos picos à noite"
+          }
+        },
+        "reconfigure": {
+          "title": "Horário",
+          "data": {
+            "quiet_start": "Início das horas de silêncio",
+            "quiet_end": "Fim das horas de silêncio",
+            "peak_night_start": "Início da janela noturna dos picos",
+            "peak_night_end": "Fim da janela noturna dos picos",
+            "peak_night_speed": "Velocidade dos picos à noite"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
+    },
+    "bypass": {
+      "entry_type": "Bypass (arrefecimento gratuito)",
+      "initiate_flow": {
+        "user": "Adicionar bypass"
+      },
+      "step": {
+        "user": {
+          "title": "Bypass (arrefecimento gratuito)",
+          "data": {
+            "bypass_position_sensor": "Sensor da posição do bypass",
+            "setpoint": "Abrir acima da temperatura interior (°C)",
+            "margin": "Exterior mais fresco que o interior em pelo menos (K)",
+            "min_outdoor": "Nunca abrir abaixo da temperatura exterior (°C)",
+            "open_command": "Comando do comando remoto: abrir bypass",
+            "auto_command": "Comando do comando remoto: bypass em Auto",
+            "daily_release": "Pôr o bypass em Auto às 07:00"
+          }
+        },
+        "reconfigure": {
+          "title": "Bypass (arrefecimento gratuito)",
+          "data": {
+            "bypass_position_sensor": "Sensor da posição do bypass",
+            "setpoint": "Abrir acima da temperatura interior (°C)",
+            "margin": "Exterior mais fresco que o interior em pelo menos (K)",
+            "min_outdoor": "Nunca abrir abaixo da temperatura exterior (°C)",
+            "open_command": "Comando do comando remoto: abrir bypass",
+            "auto_command": "Comando do comando remoto: bypass em Auto",
+            "daily_release": "Pôr o bypass em Auto às 07:00"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
+    }
+  },
+  "selector": {
+    "speed": {
+      "options": {
+        "low": "Baixa",
+        "medium": "Média",
+        "high": "Alta"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_config": {
+      "message": "Configuração inválida: {error}"
+    },
+    "read_only": {
+      "message": "O controlo da velocidade está desligado nesta versão: a integração só mostra as decisões."
+    },
+    "not_running": {
+      "message": "Esta entrada ainda não está configurada: adicione primeiro as divisões."
+    }
+  },
+  "entity": {
+    "select": {
+      "mode": {
+        "name": "Modo de controlo",
+        "state": {
+          "auto": "Automático",
+          "manual": "Manual",
+          "holiday": "Férias"
+        }
+      }
+    },
+    "sensor": {
+      "reason": {
+        "name": "Motivo"
+      },
+      "bypass": {
+        "name": "Bypass",
+        "state": {
+          "open": "aberto",
+          "auto": "auto",
+          "hold": "em espera"
+        }
+      }
+    },
+    "binary_sensor": {
+      "house_humid": {
+        "name": "Casa húmida"
+      },
+      "peak": {
+        "name": "Pico de humidade"
+      }
+    },
+    "fan": {
+      "unit": {
+        "name": "Velocidade da unidade",
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "low": "Baixa",
+              "medium": "Média",
+              "high": "Alta",
+              "boost": "Boost"
+            }
+          }
+        }
+      }
+    }
+  },
+  "services": {
+    "set_manual": {
+      "name": "Suspender (manual)",
+      "description": "Para as decisões automáticas durante algum tempo.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Unidade",
+          "description": "A unidade de ventilação."
+        },
+        "minutes": {
+          "name": "Duração",
+          "description": "Quanto tempo suspender, em minutos."
+        }
+      }
+    },
+    "clear_manual": {
+      "name": "Retomar",
+      "description": "Retoma já as decisões automáticas.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Unidade",
+          "description": "A unidade de ventilação."
+        }
+      }
+    },
+    "get_decisions": {
+      "name": "Obter as decisões",
+      "description": "Devolve as decisões recentes (a mais recente no fim).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Unidade",
+          "description": "A unidade de ventilação."
+        }
+      }
+    }
+  },
+  "issues": {
+    "unit_silent": {
+      "title": "{name}: a unidade de ventilação está em silêncio",
+      "description": "A unidade não comunica há mais de {minutes} minutos. A integração suspende as decisões até a unidade voltar a comunicar. Verifique a unidade e o seu gateway de rádio. Este aviso desaparece sozinho quando a unidade comunicar."
+    }
+  }
+}

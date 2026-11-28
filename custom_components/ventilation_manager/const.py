@@ -1,0 +1,58 @@
+"""Constants: domain, subentry types and config keys."""
+
+DOMAIN = "ventilation_manager"
+
+# Subentry types. All but `wet_room` are single per entry.
+SUB_WET_ROOM = "wet_room"
+SUB_HOUSE = "house"
+SUB_OUTSIDE = "outside"
+SUB_SCHEDULE = "schedule"
+SUB_BYPASS = "bypass"
+SINGLE = frozenset({SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS})
+
+# entry data (the unit; the climate entity is the entry's unique id)
+CONF_CLIMATE = "climate_entity"
+CONF_REMOTE = "remote_entity"
+CONF_INDOOR_TEMP = "indoor_temp_sensor"
+CONF_SILENCE = "silence_minutes"  # a repair issue after the unit is silent this long
+# wet_room
+CONF_ROOM = "room"
+CONF_SENSOR = "humidity_sensor"
+CONF_ON_ABOVE = "on_above"
+CONF_OFF_BELOW = "off_below"
+CONF_MAX_AGE = "max_age"  # minutes
+# house
+CONF_ROOMS = "room_sensors"
+CONF_SLOW_ROOMS = "slow_room_sensors"
+CONF_SLOW_MAX_AGE = "slow_max_age"  # minutes
+CONF_MIN_ROOMS = "min_rooms"
+CONF_START_DELTA = "start_delta"
+CONF_HOLD_DELTA = "hold_delta"
+CONF_CONFIRM = "confirm"  # minutes
+# outside
+CONF_OUT_RH = "outdoor_rh_sensor"
+CONF_OUT_TEMP = "outdoor_temp_sensor"
+CONF_WEATHER = "weather_entity"
+CONF_WEATHER_MAX_AGE = "weather_max_age"  # minutes
+# schedule (times "HH:MM:SS")
+CONF_QUIET_START = "quiet_start"
+CONF_QUIET_END = "quiet_end"
+CONF_NIGHT_START = "peak_night_start"
+CONF_NIGHT_END = "peak_night_end"
+CONF_NIGHT_SPEED = "peak_night_speed"
+# bypass (remote command names: no default, unused while commands are off)
+CONF_BYPASS_POSITION = "bypass_position_sensor"
+CONF_SETPOINT = "setpoint"  # °C
+CONF_MARGIN = "margin"  # K
+CONF_MIN_OUTDOOR = "min_outdoor"  # °C
+CONF_OPEN_CMD = "open_command"
+CONF_AUTO_CMD = "auto_command"
+CONF_DAILY_RELEASE = "daily_release"
+
+PLATFORMS = ["binary_sensor", "fan", "select", "sensor"]
+
+# Control mode (the select entity). Only `auto` runs the engine.
+MODE_AUTO = "auto"
+MODE_MANUAL = "manual"
+MODE_HOLIDAY = "holiday"
+MODES = [MODE_AUTO, MODE_MANUAL, MODE_HOLIDAY]
