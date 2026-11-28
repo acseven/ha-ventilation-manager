@@ -11,7 +11,7 @@ comparison measures parity, not "better".
 
 Usage:
     python -m custom_components.ventilation_manager.engine.backtest HISTORY_DIR \
-        [--baseline house|dry] [--tz Europe/Lisbon] [--max-age-min N] [--follow] [--out FILE]
+        [--baseline house|dry] [--tz UTC] [--max-age-min N] [--follow] [--out FILE]
 """
 
 import argparse
@@ -171,7 +171,7 @@ def inputs_at(series: Mapping[str, Series], changes: Series[datetime], now: date
         now=now,
         unit_speed=get("unit_speed"),
         unit_speed_changed_at=changes.at(now).value,
-        unit_fault=Reading(False, now),  # ponytail: no fault signal in the export
+        unit_fault=Reading(False, now),  # ponytail: no fault signal in the history
         rooms=rooms,
         dry_zone=get("dry_zone"),
         indoor_temp=get("indoor_temp"),
@@ -371,7 +371,7 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("history", type=Path)
     ap.add_argument("--baseline", choices=("house", "dry"), default="house")
-    ap.add_argument("--tz", default="Europe/Lisbon")
+    ap.add_argument("--tz", default="UTC")
     ap.add_argument(
         "--max-age-min",
         type=int,

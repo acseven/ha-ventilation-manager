@@ -1,8 +1,7 @@
 # Dev notes: Ventilation Manager (`ventilation_manager`)
 
 Target: Home Assistant **2026.11**, distributed as a custom integration through the built-in
-**Marketplace** (HACS was folded into HA in 2026.11; it still reads `hacs.json`). Build plan:
-`docs/plans/0001-ventilation-manager.md`.
+**Marketplace** (HACS was folded into HA in 2026.11; it still reads `hacs.json`).
 
 Developer docs: **contributors.home-assistant.io** (`/core/...`, `/marketplace/...`, `/blog/...`).
 
@@ -13,22 +12,20 @@ unit through the unit's `climate` entity (`climate.set_fan_mode`) and, where nee
 
 ## Rules we follow
 
-### Manifest and Marketplace (later slice, founder-class files)
-`manifest.json` and `hacs.json` are **founder-class**: do not create or change them without the
-founder's OK. Planned keys:
+### Manifest and Marketplace
+Planned keys:
 - `manifest.json`: `domain: "ventilation_manager"`, `name: "Ventilation Manager"`, `codeowners`,
   `documentation`, `issue_tracker`, `version` (SemVer, = release tag), `config_flow: true`,
   `iot_class: "calculated"`, `integration_type: "service"`, `dependencies: []`,
   `after_dependencies: ["ramses_cc"]` (soft: the unit entities load first when present; the
   engine reads no history, so no `recorder`), `requirements: []`. Check the 2026.10
-  `categories` list for a fitting value (climate / ventilation); founder decides.
+  `categories` list for a fitting value (climate / ventilation).
 - `hacs.json`: `{"name": "Ventilation Manager", "homeassistant": "2026.11.0"}`.
 - Brand: `custom_components/ventilation_manager/brand/icon.png` (local images, no brands-repo PR).
 
 ### Translations
 - Ship **`translations/en.json` (complete) + `translations/pt.json`**. No `strings.json`.
 - `[%key:common::…%]` references are NOT resolved for custom integrations: write the text out.
-- Config flow and entity names are founder-class (wording the founder sees every day).
 
 ### Config entry and subentries
 - One config entry per ventilation unit. The unit lives in the **entry data** (user step and
@@ -58,7 +55,7 @@ founder's OK. Planned keys:
 - Setup/unload raise `ConfigEntryError` / `ConfigEntryNotReady` on failure. They return `True`:
   2026.11 prefers `None` but still accepts a boolean from a custom integration, and the 2026.10
   test pin needs it. Cleanup via `entry.async_on_unload`. `async_unload_platforms_or_raise` is
-  2026.11-only: with the 2026.10 pin, use `async_unload_platforms` (slice 4).
+  2026.11-only: with the 2026.10 pin, use `async_unload_platforms`.
 - Setup builds the engine `Config` from the entry data and subentries (`entry_config.build`, no
   HA imports) and runs `Config.check_rooms`. Incomplete (no `house` yet, fewer rooms than
   `min_rooms`): setup succeeds idle (`runtime_data.config is None`), logs one warning; the
@@ -75,13 +72,13 @@ founder's OK. Planned keys:
 - The unit speed is the climate entity's `fan_mode` text (`engine.backtest.parse_speed`):
   "speed 1, low" / "speed 2, medium" / "speed 3, high"; "speed 3 temporary override" is a timer
   boost (BOOST, read as a manual change: the engine never sends BOOST). A gap (None) is not a
-  speed change, nor is the first reading after a restart. Default max age 60 min (export: gap
+  speed change, nor is the first reading after a restart. Default max age 60 min (gap
   median 10, p90 36, p95 50 min). Temperatures are converted from `unit_of_measurement`.
-- **No command in slice 4.** `SEND_COMMANDS = False`; `Controller._send` is the only command path
+- **No command yet.** `SEND_COMMANDS = False`; `Controller._send` is the only command path
   (`ramses_cc.send_command` on the remote entity, command `low` / `medium` / `high`).
   While it is off, the command fields of `State` (`last_command`, `last_command_at`,
   `prev_command`) keep their old values, so the engine never believes it sent. The reason
-  sensor shows "would send X: …". Slices 6 and 7 turn the constant into the shadow option.
+  sensor shows "would send X: …". A later change turns the constant into an option.
 - The `Store` (`ventilation_manager.<entry_id>`) holds the engine `State` (`storage.py`, JSON) and
   the control mode and `saved_at`; delayed save, flushed on unload, deleted with the entry. A
   store that does not decode is logged and replaced by a fresh `State`. Only `auto` runs the
@@ -90,7 +87,7 @@ founder's OK. Planned keys:
   clears the "since" timers.
 - Upgrade from 4a: a store saved with mode `holiday` (then a pause) now runs at LOW.
 - Unit silence: when the climate entity has not reported (or stays unavailable / unknown) for
-  `silence_minutes` (unit form, default 120: the export's p99 gap is 110 min), a repair issue
+  `silence_minutes` (unit form, default 120: the p99 gap is 110 min), a repair issue
   `unit_silent_<entry_id>` (warning, not fixable) is raised. It clears itself on the next
   report, and is deleted with the entry. The engine already holds on a stale unit reading.
   The issue is also deleted when the entry unloads (reload, disable). After a restart or a
@@ -100,8 +97,8 @@ founder's OK. Planned keys:
 - Decision log: one entry per change of (speed, target, priority, unit speed), the last 100,
   in the store; the reason is kept as data (it has live numbers). `agree`: target == unit
   speed (None if one is unknown).
-- Shadow mode (slice 6): `SEND_COMMANDS = False` is the only gate; there is no user option
-  yet (slice 7 adds it with the cut-over). Each minute tick counts agree / disagree in
+- Shadow mode: `SEND_COMMANDS = False` is the only gate; there is no user option
+  yet (a later change adds it). Each minute tick counts agree / disagree in
   `shadow` (store), when both the target and a fresh unit speed (within the unit max age)
   are known; `agree` in the log uses the same fresh speed. The counts are saved every 10
   counted minutes: HA stop does not unload the entry, so a restart loses up to 10 minutes
@@ -164,8 +161,7 @@ founder's OK. Planned keys:
 - `ir.async_create_issue(..., config_entry_id=)` (auto-removed with the entry). No
   `config_subentry_id` parameter. Only `is_persistent=True` issues are restored after a restart:
   rebuild the others at setup.
-- Candidates: unit silent for too long; a configured sensor missing; gateway watchdog (scope is an
-  open founder question).
+- Candidates: unit silent for too long; a configured sensor missing; gateway watchdog (scope is open).
 
 ### Diagnostics
 - `diagnostics.py` with `async_redact_data`: redact entity ids, device ids and any radio address.
@@ -179,7 +175,7 @@ founder's OK. Planned keys:
   Gate: `uv run --python 3.14 pytest -q` and `uv run ruff check .`.
 - HA tests live in `tests/ha/` (`enable_custom_integrations` there), `asyncio_mode = "auto"`,
   `freezer`. Entity ids in tests are made up.
-- Engine tests need no HA. Backtests replay anonymised history fixtures through the engine.
+- Engine tests need no HA. Backtests replay synthetic history fixtures through the engine.
 
 ## Architecture
 - `engine/`: pure Python, **no HA imports**. Inputs are plain values plus timestamps; output is a
@@ -211,7 +207,7 @@ founder's OK. Planned keys:
 - Options: `--baseline dry` (dry-zone baseline; starts at the first dry-zone row),
   `--max-age-min N`, `--step-min N`, `--follow` (assume the unit obeys the engine; without it,
   every speed change in the history looks external), `--no-days`, `--out FILE`.
-- `seen` is the time of the last row, so the export's gaps act as real staleness. An export of
+- `seen` is the time of the last row, so the history gaps act as real staleness. A history of
   state changes only can make a signal look older than it is live.
 - Real history is private: keep it and its reports outside the repo. Tests use the synthetic
   folder `tests/fixtures/history/`.
@@ -220,9 +216,9 @@ founder's OK. Planned keys:
 - No personal data in the repo: no names, emails, addresses, real entity ids, device ids,
   hostnames, IPs, tokens or radio (RAMSES) addresses — in code, tests, fixtures, docs, commits or
   PRs.
-- Fixtures hold anonymised values and times only (humidity, temperature, speed, timestamps);
+- Fixtures hold synthetic values and times only (humidity, temperature, speed, timestamps);
   entity ids in fixtures are synthetic (for example `sensor.wet_room_1_humidity`).
-- Diagnostics redact identifiers before export.
+- Diagnostics redact identifiers.
 - Guard: `scripts/privacy_scan.py` (stdlib), run by `tests/test_privacy.py` and the CI job
   `scan` (`.github/workflows/privacy.yml`) on files, commit messages and PR title/body. A new
   synthetic entity id goes on `ALLOWED_IDS`. Fixture times stay on whole minutes.

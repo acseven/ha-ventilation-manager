@@ -1,4 +1,4 @@
-"""Bypass decision (proposal R19 section 4, founder Q37). Synthetic temperatures only."""
+"""Bypass decision (open, or leave to Auto). Synthetic temperatures only."""
 
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -207,13 +207,13 @@ def test_the_daily_release_keeps_the_30_min_limit() -> None:
 
 
 def test_the_daily_release_uses_the_local_time() -> None:
-    lisbon = replace(CFG, tz=ZoneInfo("Europe/Lisbon"))  # summer: UTC+1
+    london = replace(CFG, tz=ZoneInfo("Europe/London"))  # summer: UTC+1
     state = State()
     for m in range(16):
-        _, state = decide_bypass(lisbon, inp(T0.replace(hour=20) + timedelta(minutes=m)), state)
+        _, state = decide_bypass(london, inp(T0.replace(hour=20) + timedelta(minutes=m)), state)
     assert state.bypass_open
-    six = T0.replace(hour=6) + timedelta(days=1)  # 06:00 UTC = 07:00 in Lisbon
-    d, _ = decide_bypass(lisbon, inp(six - timedelta(minutes=1), t_in=None), state)
+    six = T0.replace(hour=6) + timedelta(days=1)  # 06:00 UTC = 07:00 in London
+    d, _ = decide_bypass(london, inp(six - timedelta(minutes=1), t_in=None), state)
     assert d.command is None
-    d, _ = decide_bypass(lisbon, inp(six, t_in=None), state)
+    d, _ = decide_bypass(london, inp(six, t_in=None), state)
     assert d.command is Bypass.AUTO

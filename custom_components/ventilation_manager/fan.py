@@ -30,5 +30,5 @@ class UnitFan(VentEntity, FanEntity):
         return self.controller.unit_speed
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
-        # ponytail: no command path in this version (slices 6-7 add it).
+        # ponytail: no command path in this version (a later change adds it).
         raise ServiceValidationError(translation_domain=DOMAIN, translation_key="read_only")

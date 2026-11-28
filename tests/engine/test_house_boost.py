@@ -165,19 +165,19 @@ def test_house_boost_ends_15_min_after_house_high_off() -> None:
 
 
 def test_quiet_hours_use_local_time() -> None:
-    lisbon = ZoneInfo("Europe/Lisbon")
+    london = ZoneInfo("Europe/London")
     confirmed = State(
         house_high=True,
         house_high_since=at(19, 0),
         house_above_since=at(19, 0),
         outdoor_source="unit",
     )
-    summer = datetime(2026, 7, 15, 21, 30, tzinfo=UTC)  # 22:30 in Lisbon (WEST)
-    d, s = run([inputs(summer, house_ah=13.0, outside=10.0)], confirmed, Config(tz=lisbon))
+    summer = datetime(2026, 7, 15, 21, 30, tzinfo=UTC)  # 22:30 in London (WEST)
+    d, s = run([inputs(summer, house_ah=13.0, outside=10.0)], confirmed, Config(tz=london))
     assert s.boost_kind is None
     assert "quiet hours: house boost blocked" in d.reason
     earlier = summer - timedelta(hours=1)  # 21:30 local
-    _, s = run([inputs(earlier, house_ah=13.0, outside=10.0)], confirmed, Config(tz=lisbon))
+    _, s = run([inputs(earlier, house_ah=13.0, outside=10.0)], confirmed, Config(tz=london))
     assert s.boost_kind is BoostKind.HOUSE
 
 
@@ -221,8 +221,8 @@ def test_source_switch_does_not_start_boost() -> None:
 
 
 def test_quiet_hours_on_the_dst_night() -> None:
-    lisbon = ZoneInfo("Europe/Lisbon")
-    cfg = Config(tz=lisbon)
+    london = ZoneInfo("Europe/London")
+    cfg = Config(tz=london)
     confirmed = State(
         house_high=True,
         house_high_since=datetime(2026, 10, 24, 12, 0, tzinfo=UTC),
@@ -230,9 +230,9 @@ def test_quiet_hours_on_the_dst_night() -> None:
         outdoor_source="unit",
     )
     for local, starts in (
-        (datetime(2026, 10, 24, 22, 0, tzinfo=lisbon), False),  # summer time
-        (datetime(2026, 10, 25, 6, 59, tzinfo=lisbon), False),  # winter time
-        (datetime(2026, 10, 25, 7, 0, tzinfo=lisbon), True),
+        (datetime(2026, 10, 24, 22, 0, tzinfo=london), False),  # summer time
+        (datetime(2026, 10, 25, 6, 59, tzinfo=london), False),  # winter time
+        (datetime(2026, 10, 25, 7, 0, tzinfo=london), True),
     ):
         _, s = run([inputs(local, house_ah=13.0, outside=10.0)], confirmed, cfg)
         assert (s.boost_kind is BoostKind.HOUSE) is starts, local
