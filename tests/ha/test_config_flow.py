@@ -136,12 +136,8 @@ async def test_wet_room_errors(hass: HomeAssistant) -> None:
 async def test_forms_check_the_whole_entry(hass: HomeAssistant) -> None:
     entry = await _entry(hass)
     cases = [
-        # a wet-room sensor that is also a house room
-        (_add, "wet_room", _wet_data("Bath", DRY[0]), "sensor.room_a_rh configured twice"),
         # one sensor in two wet rooms
         (_add, "wet_room", _wet_data("Bath", "sensor.wc_rh"), "sensor.wc_rh configured twice"),
-        # a house edit that adds a wet room's sensor
-        (_edit, "house", {"room_sensors": [*DRY, "sensor.wc_rh"]}, "configured twice"),
         # min_rooms above the room count (3 dry + 1 wet)
         (_edit, "house", {"room_sensors": DRY, "min_rooms": 5}, "min_rooms 5 > 4"),
     ]
@@ -150,6 +146,22 @@ async def test_forms_check_the_whole_entry(hass: HomeAssistant) -> None:
         assert (r["type"], r["errors"]) == (FlowResultType.FORM, {"base": "invalid_config"})
         assert detail in r["description_placeholders"]["error"]
     assert len(entry.subentries) == 2 and entry.runtime_data.config.min_rooms == 4
+
+
+async def test_wet_sensor_in_the_house_is_a_clear_error(hass: HomeAssistant) -> None:
+    entry = await _entry(hass)
+    hass.states.async_set("sensor.wc_rh", "50", {"friendly_name": "WC humidity"})
+    # house side: the name when the state exists
+    r = await _edit(hass, entry, "house", {"room_sensors": [*DRY, "sensor.wc_rh"]})
+    assert (r["type"], r["errors"]) == (FlowResultType.FORM, {"base": "sensor_in_wet_room"})
+    assert r["description_placeholders"]["error"] == "WC humidity"
+    # wet-room side: the id when there is no state
+    r = await _add(hass, entry, "wet_room", _wet_data("Bath", DRY[0]))
+    assert (r["type"], r["errors"]) == (FlowResultType.FORM, {"base": "sensor_in_wet_room"})
+    assert r["description_placeholders"]["error"] == DRY[0]
+    # a valid setup still passes
+    r = await _add(hass, entry, "wet_room", _wet_data("Bath"))
+    assert r["type"] is FlowResultType.CREATE_ENTRY
 
 
 async def test_single_subentry_types_allow_one(hass: HomeAssistant) -> None:
