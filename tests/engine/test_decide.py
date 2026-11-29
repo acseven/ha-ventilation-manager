@@ -28,7 +28,7 @@ NIGHT = Config(schedule=(ScheduleSlot("night", Window(time(23, 0), time(7, 0)), 
 # over the house mean (5 rooms, the room itself included).
 WC_ON, WC_BAND, WC_OFF = 15.0, 10.0, 5.0  # excess 12 / 8 / 4 against on > 10, off < 6
 K_ON, K_BAND, K_OFF = 12.0, 7.0, 4.0  # excess 9.6 / 5.6 / 3.2 against on > 8, off < 4
-# Founder Q14 option: boost(max) first. Off by default.
+# Option: boost(max) first. Off by default.
 BOOST_CFG = Config(boost_max_for=timedelta(minutes=45))
 
 
@@ -164,7 +164,7 @@ def test_kitchen_on_above_8() -> None:
     assert s.peak_rooms == {"kitchen"}
 
 
-# --- peaks at night: medium 22:00-08:00 (founder Q15) --------------------------------
+# --- peaks at night: medium 22:00-08:00 --------------------------------
 
 
 def test_night_peak_runs_at_medium_and_sends_nothing_at_medium() -> None:
@@ -297,7 +297,7 @@ def test_stale_wet_room_holds_peak_and_keeps_its_speed() -> None:
 
 
 def test_lost_stale_step_is_sent_again() -> None:
-    # Review case 4: the stale hold sends the 22:00 step, the command is lost.
+    # the stale hold sends the 22:00 step, the command is lost.
     _, s = run([inputs(at(21, 0), wc_up=WC_ON)])
     _, s = run([inputs(at(21, 30), unit=Speed.HIGH, wc_up=WC_ON)], s)
     d, s = run([inputs(at(22, 0), unit=Speed.HIGH, wc_up=None)], s)
@@ -323,7 +323,7 @@ def _dry(now: datetime, **kw: float | None) -> Inputs:
 
 
 def test_dead_kitchen_does_not_block_wc() -> None:
-    # On the dry-zone baseline a silent wet room blocks only itself (founder Q16).
+    # On the dry-zone baseline a silent wet room blocks only itself.
     state = State(peak_spent=frozenset({"kitchen"}))
     d, s = run([_dry(at(12, 0), wc_up=WC_ON, kitchen_up=None)], state, DRY)
     assert (s.boost_kind, d.reason) == (BoostKind.PEAK, "peak: wc over dry-zone mean")
@@ -352,7 +352,7 @@ def test_three_of_five_fresh_gives_no_mean() -> None:
 
 
 def test_silent_wc_for_2h_kitchen_peak_still_starts() -> None:
-    # House-mean baseline: 4 of 5 fresh rooms still give a mean (founder Q16, that room only).
+    # House-mean baseline: 4 of 5 fresh rooms still give a mean.
     _, s = run([inputs(at(11, 0))])
     d, s = run([inputs(at(11, 10), wc_up=None, kitchen_up=K_ON)], s)  # wc drops out
     assert s.boost_kind is None
@@ -364,7 +364,7 @@ def test_silent_wc_for_2h_kitchen_peak_still_starts() -> None:
     assert d.reason == "peak: kitchen over house mean"
 
 
-# --- stale limits per input (founder Q13) ----------------------------------------------
+# --- stale limits per input ----------------------------------------------
 
 
 def test_room_max_age_defaults() -> None:
@@ -402,14 +402,14 @@ def test_naive_datetime_rejected() -> None:
 
 
 def test_peak_limit_is_real_time_across_dst_fall_back() -> None:
-    lisbon = ZoneInfo("Europe/Lisbon")
-    cfg = Config(tz=lisbon)
-    start = datetime(2026, 10, 25, 1, 30, tzinfo=lisbon)  # summer time, 00:30 UTC
+    london = ZoneInfo("Europe/London")
+    cfg = Config(tz=london)
+    start = datetime(2026, 10, 25, 1, 30, tzinfo=london)  # summer time, 00:30 UTC
     _, s = run([inputs(start, wc_up=WC_ON)], cfg=cfg)
     # Clocks go back at 02:00 summer time. Local 02:29 (winter) is 1 h 59 min later.
-    d, s = run([inputs(datetime(2026, 10, 25, 2, 29, tzinfo=lisbon), wc_up=WC_ON)], s, cfg)
+    d, s = run([inputs(datetime(2026, 10, 25, 2, 29, tzinfo=london), wc_up=WC_ON)], s, cfg)
     assert (s.boost_kind, d.target) == (BoostKind.PEAK, Speed.MEDIUM)  # night, local time
-    d, s = run([inputs(datetime(2026, 10, 25, 2, 30, tzinfo=lisbon), wc_up=WC_ON)], s, cfg)
+    d, s = run([inputs(datetime(2026, 10, 25, 2, 30, tzinfo=london), wc_up=WC_ON)], s, cfg)
     assert s.boost_kind is None
     assert "120 min limit" in d.reason
 
@@ -560,7 +560,7 @@ def test_peak_thresholds_are_strict() -> None:
 
 
 def test_late_ack_after_target_returns_to_unit_speed() -> None:
-    # Review case 1: high sent 21:58, night step to medium at 22:00 (the unit still medium),
+    # high sent 21:58, night step to medium at 22:00 (the unit still medium),
     # the unit reports high at 22:01: a late ack, not a manual change.
     _, s = run([inputs(at(21, 58), wc_up=WC_ON)])
     d, s = run([inputs(at(22, 0), wc_up=WC_ON)], s)
@@ -585,7 +585,7 @@ def _five(now: datetime, wc: float | None, kitchen: float) -> Inputs:
 
 
 def test_settle_does_not_latch_other_rooms_on_a_jumped_baseline() -> None:
-    # Review case 2: wc 75, kitchen 72, dry rooms 60. The wc drops out: kitchen excess 9.
+    # wc 75, kitchen 72, dry rooms 60. The wc drops out: kitchen excess 9.
     _, s = run([_five(at(12, 0), 75.0, 72.0)])
     d, s = run([_five(at(12, 1), None, 72.0)], s)
     assert "kitchen" not in s.peak_on
@@ -596,7 +596,7 @@ def test_settle_does_not_latch_other_rooms_on_a_jumped_baseline() -> None:
 
 
 def test_room_that_rejoins_keeps_its_own_peak_decision() -> None:
-    # Review case 3: a silent wc reports again because of a shower: it starts at once.
+    # a silent wc reports again because of a shower: it starts at once.
     _, s = run([inputs(at(12, 0))])
     _, s = run([inputs(at(12, 10), wc_up=None)], s)
     d, s = run([inputs(at(12, 51), wc_up=WC_ON)], s)

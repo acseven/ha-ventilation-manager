@@ -36,8 +36,8 @@ from .entry_config import Bindings
 from .storage import dump_state, load_state
 
 # Commands are OFF in this version: the engine decides and shows "would send X", nothing goes
-# to the unit. `_send` is the only place that could send. Shadow mode and cut-over (plan
-# slices 6 and 7) turn this into a config option.
+# to the unit. `_send` is the only place that could send. A later change turns this into a
+# config option.
 SEND_COMMANDS = False
 
 # While nothing is sent, the engine must not believe it sent: keep these State fields.

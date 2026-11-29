@@ -181,7 +181,7 @@ def _rooms(
 
     The house mean uses the fresh rooms, at least `min_rooms`; below that there is no mean,
     and no house or house-mean peak decision. A silent wet room makes no peak decision
-    itself; the other rooms still work (founder Q16).
+    itself; the other rooms still work.
     """
     rh = {n: r.fresh(inp.now, cfg.room_age(n)) for n, r in inp.rooms.items()}
     values = [v for v in rh.values() if v is not None]
@@ -207,8 +207,8 @@ def _night(cfg: Config, now: datetime) -> bool:
 
 
 def peak_speed(cfg: Config, now: datetime, started: datetime) -> Speed:
-    """Speed of a running peak boost: high (founder Q14), the night speed inside the night
-    window (Q15), and boost(max) first for `boost_max_for` when that option is on.
+    """Speed of a running peak boost: high, the night speed inside the night
+    window, and boost(max) first for `boost_max_for` when that option is on.
     The speed follows the clock, so a peak that crosses a window edge steps within its cap.
     """
     if _night(cfg, now):

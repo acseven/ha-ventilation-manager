@@ -32,7 +32,7 @@ class Priority(IntEnum):
 
 class Bypass(StrEnum):
     """Bypass target. The engine opens it or leaves it to the unit's own logic (Auto); it
-    never forces it closed (founder Q37 D1)."""
+    never forces it closed."""
 
     OPEN = "open"
     AUTO = "auto"
@@ -110,7 +110,7 @@ def _default_wet_rooms() -> dict[str, PeakRule]:
 
 @dataclass(frozen=True, slots=True)
 class BypassConfig:
-    """Free cooling (founder Q37). Open when, for `confirm`: indoor ≥ `setpoint`, indoor −
+    """Free cooling. Open when, for `confirm`: indoor ≥ `setpoint`, indoor −
     outdoor ≥ `margin`, and outdoor ≥ `min_outdoor`. Release to Auto when indoor ≤ setpoint
     − `hysteresis`, Δ < margin − hysteresis, or outdoor < min_outdoor − hysteresis. With
     `daily_release`, a bypass opened before `release_at` goes back to Auto at that time."""
@@ -132,7 +132,7 @@ _AGED_INPUTS = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class Config:
-    """Engine settings. Defaults match today's live logic and the founder's values."""
+    """Engine settings (default values)."""
 
     tz: tzinfo = UTC  # local zone for daily windows; the HA layer passes the HA zone
     # Wet rooms (names must also appear in `Inputs.rooms`) and their peak rules.

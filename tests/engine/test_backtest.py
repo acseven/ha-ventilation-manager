@@ -1,6 +1,6 @@
 """Backtest replay on a synthetic history folder (tests/fixtures/history).
 
-The fixture runs 22:45-03:00 UTC across the 2026-10-25 DST change (Lisbon). It has a wc peak
+The fixture runs 22:45-03:00 UTC across the 2026-10-25 DST change (London). It has a wc peak
 from 23:30 (night: medium), a 60-min kitchen gap with an "unavailable" row, the unit
 unavailable 02:00-02:10, and live helper binaries for parity.
 """
@@ -21,8 +21,8 @@ from custom_components.ventilation_manager.engine.backtest import (
 from custom_components.ventilation_manager.engine.model import Config, Speed
 
 HISTORY = Path(__file__).parent.parent / "fixtures" / "history"
-LISBON = ZoneInfo("Europe/Lisbon")
-CFG = Config(tz=LISBON)
+LONDON = ZoneInfo("Europe/London")
+CFG = Config(tz=LONDON)
 
 
 def z(h: int, m: int, day: int = 25) -> datetime:
@@ -60,7 +60,7 @@ def test_steps_are_real_minutes_across_dst() -> None:
     start, end = span(s)
     steps = list(replay(s, CFG, start, end))
     assert len(steps) == (end - start) // timedelta(minutes=1) + 1 == 255
-    local_one = [st for st in steps if st.now.astimezone(LISBON).hour == 1]
+    local_one = [st for st in steps if st.now.astimezone(LONDON).hour == 1]
     assert len(local_one) == 120  # 01:00-01:59 runs twice on the DST night
 
 

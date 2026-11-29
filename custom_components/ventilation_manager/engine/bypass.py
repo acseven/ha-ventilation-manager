@@ -1,4 +1,4 @@
-"""Bypass decision: the second engine output (plan section 5, founder Q37).
+"""Bypass decision: the second engine output (open, or leave to Auto).
 
 The engine opens the bypass for free cooling and releases it to Auto; it never forces it
 closed. Summer and winter come from the temperatures, not the calendar. Pure function of
@@ -116,7 +116,7 @@ def _hold(state: State, why: str) -> tuple[BypassDecision, State]:
 
 def _change(state: State, now: datetime, open_: bool, why: str) -> tuple[BypassDecision, State]:
     """A new target, sent once. ponytail: no retry and no ack check; the position sensor
-    shows the result (slice 7 decides if a lost command needs a retry)."""
+    shows the result (a lost command may need a retry later)."""
     target = Bypass.OPEN if open_ else Bypass.AUTO
     state = replace(state, bypass_open=open_, bypass_changed_at=now, bypass_since=None)
     return BypassDecision(target, target, f"bypass {target}: {why}"), state

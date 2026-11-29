@@ -63,7 +63,7 @@ def _hms(t: time) -> str:
     return t.strftime("%H:%M:%S")
 
 
-# Unit silence: no report for this long raises a repair issue. The export's p99 report gap
+# Unit silence: no report for this long raises a repair issue. The p99 report gap
 # is 110 min.
 SILENCE_DEFAULT = 120
 
