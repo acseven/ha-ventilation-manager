@@ -266,7 +266,15 @@
     },
     "sensor": {
       "reason": {
-        "name": "Reason"
+        "name": "Reason",
+        "state": {
+          "manual": "Manual",
+          "safety": "Safety",
+          "peak": "Humidity peak",
+          "house": "House humid",
+          "schedule": "Schedule",
+          "base": "Base"
+        }
       },
       "bypass": {
         "name": "Bypass",

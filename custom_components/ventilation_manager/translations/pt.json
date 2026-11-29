@@ -266,7 +266,15 @@
     },
     "sensor": {
       "reason": {
-        "name": "Motivo"
+        "name": "Motivo",
+        "state": {
+          "manual": "Manual",
+          "safety": "Segurança",
+          "peak": "Pico de humidade",
+          "house": "Casa húmida",
+          "schedule": "Horário",
+          "base": "Base"
+        }
       },
       "bypass": {
         "name": "Bypass",
