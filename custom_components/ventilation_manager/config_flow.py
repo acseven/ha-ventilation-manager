@@ -204,6 +204,10 @@ class VentilationConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="reconfigure", data_schema=schema)
 
 
+def _house_sensors(data: Mapping[str, Any]) -> list[str]:
+    return [*data.get(CONF_ROOMS, []), *data.get(CONF_SLOW_ROOMS, [])]
+
+
 class _SubentryFlow(ConfigSubentryFlow):
     """Add or reconfigure one subentry. Plain `async_update_and_abort`: the entry's update
     listener reloads it (never the reload helpers together with the listener)."""
@@ -223,6 +227,8 @@ class _SubentryFlow(ConfigSubentryFlow):
             room_key(d[CONF_ROOM]) for kind, d in others if kind == SUB_WET_ROOM
         }:
             return "room_exists", ""
+        if clash := self._wet_room_clash(data, others):
+            return "sensor_in_wet_room", clash
         subs = [*others, (self.kind, data)]
         try:
             build(entry.data, subs, dt_util.get_default_time_zone())
@@ -233,6 +239,22 @@ class _SubentryFlow(ConfigSubentryFlow):
                 return "invalid_config", str(err)
         except ValueError as err:
             return "invalid_config", str(err)
+        return None
+
+    def _wet_room_clash(
+        self, data: Mapping[str, Any], others: list[tuple[str, Mapping[str, Any]]]
+    ) -> str | None:
+        """Name of a sensor that would be both a wet-room sensor and a house room sensor
+        (from either side), else None. The friendly name if the state exists, else the id."""
+        wet = {d[CONF_SENSOR] for kind, d in others if kind == SUB_WET_ROOM}
+        house = {s for kind, d in others if kind == SUB_HOUSE for s in _house_sensors(d)}
+        if self.kind == SUB_WET_ROOM:
+            wet = {data[CONF_SENSOR]}
+        elif self.kind == SUB_HOUSE:
+            house = set(_house_sensors(data))
+        for sensor in sorted(wet & house):
+            state = self.hass.states.get(sensor)
+            return state.name if state else sensor
         return None
 
     def _title(self, data: Mapping[str, Any]) -> str | None:
