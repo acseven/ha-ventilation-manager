@@ -1,5 +1,7 @@
-"""Reason sensor: why the engine wants this speed (and what it would send). Bypass sensor:
-the bypass target (open / auto / hold), when the bypass subentry is configured."""
+"""Reason sensor: which priority decided (an enum state: manual, safety, peak, house, schedule,
+base). The full text (`would send X: reason`) is the `detail` attribute, which the recorder
+skips, so changing numbers do not flood the logbook. Bypass sensor: the bypass target (open /
+auto / hold), when the bypass subentry is configured."""
 
 from typing import Any
 
@@ -8,9 +10,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VentConfigEntry
+from .engine.model import Priority
 from .entity import VentEntity
-
-_MAX = 255  # HA state length limit
 
 
 async def async_setup_entry(
@@ -22,13 +23,14 @@ async def async_setup_entry(
 
 
 class ReasonSensor(VentEntity, SensorEntity):
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = [p.name.lower() for p in Priority]
+    _unrecorded_attributes = frozenset({"detail"})
+
     @property
     def native_value(self) -> str | None:
         d = self.controller.decision
-        if d is None:
-            return None
-        text = f"would send {d.speed}: {d.reason}" if d.speed else d.reason
-        return text if len(text) <= _MAX else text[: _MAX - 1] + "…"
+        return None if d is None else d.priority.name.lower()
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
@@ -36,16 +38,17 @@ class ReasonSensor(VentEntity, SensorEntity):
         if d is None:
             return {}
         return {
-            "priority": d.priority.name.lower(),
             "target": d.target,
             "would_send": d.speed,
             "until": d.until.isoformat() if d.until else None,
+            "detail": f"would send {d.speed}: {d.reason}" if d.speed else d.reason,
         }
 
 
 class BypassSensor(VentEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = ["open", "auto", "hold"]
+    _unrecorded_attributes = frozenset({"reason"})
 
     @property
     def native_value(self) -> str | None:

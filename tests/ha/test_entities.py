@@ -35,6 +35,7 @@ from custom_components.ventilation_manager.engine.model import (
     Speed,
     Window,
 )
+from custom_components.ventilation_manager.sensor import BypassSensor, ReasonSensor
 
 CLIMATE = "climate.vent_unit_1"
 REMOTE = "remote.vent_unit_1"
@@ -156,8 +157,12 @@ async def test_peak_is_shown_and_no_command_is_sent(
     ids = _ids(hass, entry)
     assert set(ids) == {"mode", "reason", "house_humid", "peak", "unit"}
     reason = hass.states.get(ids["reason"])
-    assert reason.state.startswith("would send high: "), reason.state
-    assert reason.attributes["would_send"] == "high" and reason.attributes["priority"] == "peak"
+    assert reason.state == "peak"
+    assert reason.attributes["detail"].startswith("would send high: "), reason.attributes
+    assert reason.attributes["would_send"] == "high" and "priority" not in reason.attributes
+    assert ReasonSensor._Entity__combined_unrecorded_attributes >= {"detail"}
+    assert BypassSensor._Entity__combined_unrecorded_attributes >= {"reason"}
+    assert reason.attributes["options"] == ["manual", "safety", "peak", "house", "schedule", "base"]
     assert hass.states.get(ids["peak"]).state == "on"
     assert hass.states.get(ids["house_humid"]).state == "off"
     fan = hass.states.get(ids["unit"])
@@ -170,7 +175,7 @@ async def test_peak_is_shown_and_no_command_is_sent(
     await _tick(hass, freezer, 30)
     assert calls == []
     assert entry.runtime_data.controller.state.last_command is None
-    assert hass.states.get(ids["reason"]).state.startswith("would send high: ")
+    assert hass.states.get(ids["reason"]).attributes["detail"].startswith("would send high: ")
 
     # The fan is read only. Only the test's own calls go out.
     unit = {"entity_id": ids["unit"]}
@@ -331,7 +336,7 @@ async def test_unit_unavailable_sends_nothing(
     hass.states.async_set(CLIMATE, "unavailable")
     await hass.async_block_till_done()
     reason = hass.states.get(_ids(hass, entry)["reason"])
-    assert reason.state.startswith("hold: unit unavailable, wants high"), reason.state
+    assert reason.attributes["detail"].startswith("hold: unit unavailable, wants high"), reason
     assert reason.attributes["would_send"] is None
     assert hass.states.get(_ids(hass, entry)["unit"]).state == "unknown"
 
@@ -345,7 +350,7 @@ async def test_the_timer_sees_a_silent_unit(
     await _setup(hass, entry)
     await _tick(hass, freezer, 6)
     await _tick(hass, freezer, 61, report=False)  # no state change: only the 1-min timer runs
-    reason = hass.states.get(_ids(hass, entry)["reason"]).state
+    reason = hass.states.get(_ids(hass, entry)["reason"]).attributes["detail"]
     assert reason.startswith("hold: unit unavailable"), reason
 
 
@@ -363,7 +368,7 @@ async def test_state_and_mode_survive_a_restart(
     await hass.services.async_call(
         "select", "select_option", {"entity_id": ids["mode"], "option": "manual"}, blocking=True
     )
-    assert hass.states.get(ids["reason"]).state == "mode manual"
+    assert hass.states.get(ids["reason"]).attributes["detail"] == "mode manual"
 
     assert await hass.config_entries.async_reload(entry.entry_id)
     await hass.async_block_till_done()
