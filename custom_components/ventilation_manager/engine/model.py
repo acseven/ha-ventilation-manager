@@ -180,6 +180,9 @@ class Config:
     party_high_speed: Speed = Speed.HIGH
     co2_on: float = 970.0  # ppm: the party guard starts above
     co2_off: float = 800.0  # ppm: the party guard ends below
+    # purge after arrival (plan 7.1)
+    arrival_purge_for: timedelta = timedelta(hours=2)
+    arrival_purge_speed: Speed = Speed.MEDIUM
     # A speed change made outside the engine is respected for this long.
     recent_change: timedelta = timedelta(minutes=30)
     # Inputs older than their max age count as unavailable. `max_age` is the default;
@@ -215,6 +218,8 @@ class Config:
             raise ValueError("house_high_off_below must not exceed house_high_on_above")
         if self.co2_off > self.co2_on:
             raise ValueError("co2_off must not exceed co2_on")
+        if self.arrival_purge_for <= timedelta(0):
+            raise ValueError("arrival_purge_for must be positive")
         if self.min_rooms < 1:
             raise ValueError("min_rooms must be at least 1")
         if unknown := set(self.input_max_age) - _AGED_INPUTS:
@@ -255,6 +260,7 @@ class Inputs:
     occupancy: Occupancy = Occupancy.NORMAL
     occupancy_source: str = ""  # for the reason text: "helper", "calendar", "presence"
     co2: Reading[float] = Reading()  # ppm of the one CO2 sensor
+    arrival_at: datetime | None = None  # HA arrival flag; aware; None = none or unavailable
 
 
 @dataclass(frozen=True, slots=True)
@@ -269,6 +275,9 @@ class State:
     peak_off_since: datetime | None = None
     house_high: bool = False
     party_high: bool = False  # the party CO2 guard is on
+    away_active: bool = False  # the last decision had occupancy AWAY
+    away_since: datetime | None = None  # start of the current or last away episode
+    arrival_latched_at: datetime | None = None  # the arrival of that episode
     house_high_since: datetime | None = None  # continuously seen high since (gap resets)
     house_high_off_since: datetime | None = None
     house_above_since: datetime | None = None  # Δ > start, continuously since (gap resets)
