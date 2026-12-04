@@ -134,7 +134,15 @@ class BypassConfig:
 
 _LIVING = timedelta(hours=5)
 _AGED_INPUTS = frozenset(
-    {"unit_speed", "unit_fault", "dry_zone", "indoor_temp", "outdoor_unit", "outdoor_weather"}
+    {
+        "unit_speed",
+        "unit_fault",
+        "dry_zone",
+        "indoor_temp",
+        "outdoor_unit",
+        "outdoor_weather",
+        "co2",
+    }
 )
 
 
@@ -169,6 +177,9 @@ class Config:
     # away / party base (the HA layer sets the occupancy)
     away_speed: Speed = Speed.LOW
     party_speed: Speed = Speed.MEDIUM
+    party_high_speed: Speed = Speed.HIGH
+    co2_on: float = 970.0  # ppm: the party guard starts above
+    co2_off: float = 800.0  # ppm: the party guard ends below
     # A speed change made outside the engine is respected for this long.
     recent_change: timedelta = timedelta(minutes=30)
     # Inputs older than their max age count as unavailable. `max_age` is the default;
@@ -202,6 +213,8 @@ class Config:
             raise ValueError("house_hold_delta must not exceed house_start_delta")
         if self.house_high_off_below > self.house_high_on_above:
             raise ValueError("house_high_off_below must not exceed house_high_on_above")
+        if self.co2_off > self.co2_on:
+            raise ValueError("co2_off must not exceed co2_on")
         if self.min_rooms < 1:
             raise ValueError("min_rooms must be at least 1")
         if unknown := set(self.input_max_age) - _AGED_INPUTS:
@@ -255,6 +268,7 @@ class State:
     peak_spent: frozenset[str] = frozenset()  # hit the total limit; blocked until seen off
     peak_off_since: datetime | None = None
     house_high: bool = False
+    party_high: bool = False  # the party CO2 guard is on
     house_high_since: datetime | None = None  # continuously seen high since (gap resets)
     house_high_off_since: datetime | None = None
     house_above_since: datetime | None = None  # Δ > start, continuously since (gap resets)

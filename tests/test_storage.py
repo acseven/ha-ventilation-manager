@@ -14,6 +14,7 @@ def test_state_round_trip() -> None:
         boost_started=t,
         peak_on=frozenset({"wc", "bath"}),
         house_high=True,
+        party_high=True,
         last_command=Speed.HIGH,
         last_command_at=t,
         mean_rooms=frozenset(),
