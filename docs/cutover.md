@@ -19,7 +19,7 @@ Do it by day, so the first night is watched from its start.
 
 ## Night and scope
 - No high speed at night by default: wet-room peaks run at `peak_night_speed` (medium) in the
-  peak night window, and the house boost is blocked in quiet hours. A manual change by a person
+  peak night window, and the house boost is blocked in quiet hours (not while away, R30). A manual change by a person
   is respected for the override time.
 - The integration controls only the ventilation unit (fan speed, bypass), never heating or
   cooling.
