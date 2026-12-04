@@ -41,6 +41,15 @@ ALLOWED_IDS = {
     "climate.vent_unit_2",
     "climate.vent_unit_3",
     "remote.vent_unit_1",
+    "input_boolean.away_switch",
+    "input_boolean.party_switch",
+    "input_datetime.arrival_time",
+    "calendar.travel_cal",
+    "calendar.family_cal",
+    "device_tracker.own_a",
+    "device_tracker.comp_b",
+    "device_tracker.other_c",
+    "sensor.hall_co2",
     "weather.home_a",
     "climate.set_fan_mode",  # HA action
     "remote.send_command",  # HA action

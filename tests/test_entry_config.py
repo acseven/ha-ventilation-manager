@@ -10,6 +10,7 @@ from custom_components.ventilation_manager.engine.model import (
     Speed,
     Window,
 )
+from custom_components.ventilation_manager.engine.presence import TrackerKind
 from custom_components.ventilation_manager.entry_config import Incomplete, build, validate
 
 UNIT = {"climate_entity": "climate.vent_unit_1"}  # entry data
@@ -122,3 +123,61 @@ def test_translations_en_and_pt_have_the_same_keys() -> None:
     t = Path(__file__).parent.parent / "custom_components/ventilation_manager/translations"
     en, pt = (json.loads((t / f"{n}.json").read_text()) for n in ("en", "pt"))
     assert keys(en) == keys(pt)
+
+
+def test_occupancy_defaults_and_bindings() -> None:
+    cfg, b = build(UNIT, [wet("WC"), HOUSE], UTC)
+    assert (b.away_helper, b.party_helper, b.arrival, b.travel_calendar, b.family_calendar) == (
+        None,
+    ) * 5
+    assert (b.party_keywords, b.trackers, b.co2) == ((), (), None)
+    assert b.tracker_max_age == timedelta(hours=4)  # the engine default
+    assert cfg.age("co2") == timedelta(minutes=45)  # the engine default
+    occ = (
+        "occupancy",
+        {
+            "away_helper": "input_boolean.away_switch",
+            "party_helper": "input_boolean.party_switch",
+            "arrival_entity": "input_datetime.arrival_time",
+            "travel_calendar": "calendar.travel_cal",
+            "family_calendar": "calendar.family_cal",
+            "party_keywords": " party , ,fest ",
+            "trackers_owntracks": ["device_tracker.own_a"],
+            "trackers_companion": ["device_tracker.comp_b"],
+            "trackers_other": ["device_tracker.other_c"],
+            "tracker_max_age": 120,
+            "co2_sensor": "sensor.hall_co2",
+            "co2_max_age": 30,
+        },
+    )
+    cfg, b = build(UNIT, [wet("WC"), HOUSE, occ], UTC)
+    assert (b.away_helper, b.party_helper, b.arrival) == (
+        "input_boolean.away_switch",
+        "input_boolean.party_switch",
+        "input_datetime.arrival_time",
+    )
+    assert (b.travel_calendar, b.family_calendar, b.co2) == (
+        "calendar.travel_cal",
+        "calendar.family_cal",
+        "sensor.hall_co2",
+    )
+    assert b.party_keywords == ("party", "fest")
+    assert b.trackers == (
+        ("device_tracker.own_a", TrackerKind.OWNTRACKS),
+        ("device_tracker.comp_b", TrackerKind.COMPANION),
+        ("device_tracker.other_c", TrackerKind.OTHER),
+    )
+    assert b.tracker_max_age == timedelta(minutes=120)
+    assert cfg.age("co2") == timedelta(minutes=30)
+
+
+def test_occupancy_tracker_twice_is_an_error() -> None:
+    occ = (
+        "occupancy",
+        {
+            "trackers_owntracks": ["device_tracker.own_a"],
+            "trackers_other": ["device_tracker.own_a"],
+        },
+    )
+    with pytest.raises(ValueError, match="twice"):
+        build(UNIT, [wet("WC"), HOUSE, occ], UTC)

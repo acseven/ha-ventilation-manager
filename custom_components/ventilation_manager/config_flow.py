@@ -1,5 +1,5 @@
 """Config flow: one entry per unit (entry data); subentries wet_room, house, outside, schedule,
-bypass."""
+bypass, occupancy."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -29,11 +29,16 @@ from homeassistant.helpers.selector import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ARRIVAL,
     CONF_AUTO_CMD,
+    CONF_AWAY_HELPER,
     CONF_BYPASS_POSITION,
     CONF_CLIMATE,
+    CONF_CO2,
+    CONF_CO2_MAX_AGE,
     CONF_CONFIRM,
     CONF_DAILY_RELEASE,
+    CONF_FAMILY_CAL,
     CONF_HOLD_DELTA,
     CONF_INDOOR_TEMP,
     CONF_MARGIN,
@@ -48,6 +53,8 @@ from .const import (
     CONF_OPEN_CMD,
     CONF_OUT_RH,
     CONF_OUT_TEMP,
+    CONF_PARTY_HELPER,
+    CONF_PARTY_WORDS,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_REMOTE,
@@ -60,12 +67,18 @@ from .const import (
     CONF_SLOW_MAX_AGE,
     CONF_SLOW_ROOMS,
     CONF_START_DELTA,
+    CONF_TRACKER_AGE,
+    CONF_TRACKERS_COMPANION,
+    CONF_TRACKERS_OTHER,
+    CONF_TRACKERS_OWNTRACKS,
+    CONF_TRAVEL_CAL,
     CONF_WEATHER,
     CONF_WEATHER_MAX_AGE,
     DOMAIN,
     SINGLE,
     SUB_BYPASS,
     SUB_HOUSE,
+    SUB_OCCUPANCY,
     SUB_OUTSIDE,
     SUB_SCHEDULE,
     SUB_WET_ROOM,
@@ -150,6 +163,24 @@ def _schema(kind: str) -> vol.Schema:
             vol.Optional(CONF_OPEN_CMD): TextSelector(),
             vol.Optional(CONF_AUTO_CMD): TextSelector(),
             vol.Required(CONF_DAILY_RELEASE, default=d[CONF_DAILY_RELEASE]): BooleanSelector(),
+        }
+    elif kind == SUB_OCCUPANCY:
+        trackers = _entity("device_tracker", multiple=True)
+        fields = {
+            vol.Optional(CONF_AWAY_HELPER): _entity("input_boolean"),
+            vol.Optional(CONF_PARTY_HELPER): _entity("input_boolean"),
+            vol.Optional(CONF_ARRIVAL): _entity("input_datetime"),
+            vol.Optional(CONF_TRAVEL_CAL): _entity("calendar"),
+            vol.Optional(CONF_FAMILY_CAL): _entity("calendar"),
+            vol.Optional(CONF_PARTY_WORDS, default=d[CONF_PARTY_WORDS]): TextSelector(),
+            vol.Optional(CONF_TRACKERS_OWNTRACKS): trackers,
+            vol.Optional(CONF_TRACKERS_COMPANION): trackers,
+            vol.Optional(CONF_TRACKERS_OTHER): trackers,
+            vol.Required(CONF_TRACKER_AGE, default=d[CONF_TRACKER_AGE]): _number(
+                30, 1440, 1, "min"
+            ),
+            vol.Optional(CONF_CO2): _entity("sensor", "carbon_dioxide"),
+            vol.Required(CONF_CO2_MAX_AGE, default=d[CONF_CO2_MAX_AGE]): _MINUTES,
         }
     else:  # SUB_SCHEDULE
         speeds = SelectSelector(
@@ -311,5 +342,5 @@ class _SubentryFlow(ConfigSubentryFlow):
 
 _FLOWS: dict[str, type[ConfigSubentryFlow]] = {
     kind: type(f"{kind}SubentryFlow", (_SubentryFlow,), {"kind": kind})
-    for kind in (SUB_WET_ROOM, SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS)
+    for kind in (SUB_WET_ROOM, SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS, SUB_OCCUPANCY)
 }
