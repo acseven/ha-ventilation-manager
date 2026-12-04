@@ -2,7 +2,7 @@
 
 import json
 from dataclasses import replace
-from datetime import time, timedelta
+from datetime import datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -32,7 +32,10 @@ from custom_components.ventilation_manager.engine.model import (
     Bypass,
     BypassDecision,
     Decision,
+    Inputs,
+    Occupancy,
     Priority,
+    Reading,
     ScheduleSlot,
     Speed,
     Window,
@@ -315,6 +318,41 @@ async def test_temperatures_are_converted_to_celsius(hass: HomeAssistant) -> Non
     await _setup(hass, entry)
     inputs = entry.runtime_data.controller._inputs(dt_util.utcnow())
     assert inputs.indoor_temp.value == pytest.approx(20.0)
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_log_has_occupancy_and_co2(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entry = _entry(hass)
+    _states(hass)
+    await _setup(hass, entry)
+    controller = entry.runtime_data.controller
+    real = controller._inputs
+    values = {"occupancy": Occupancy.PARTY, "co2": 1000.0}
+
+    def fake(now: datetime) -> Inputs:
+        return replace(
+            real(now),
+            occupancy=values["occupancy"],
+            occupancy_source="helper",
+            co2=Reading(values["co2"], now),
+        )
+
+    monkeypatch.setattr(controller, "_inputs", fake)
+    controller.evaluate()
+    assert controller.log[-1]["occupancy"] == "party"
+    assert controller.log[-1]["occupancy_source"] == "helper"
+    assert controller.log[-1]["co2"] == 1000.0
+    n = len(controller.log)
+
+    values["co2"] = 1100.0  # data, not key: no new entry
+    controller.evaluate()
+    assert len(controller.log) == n and controller.log[-1]["co2"] == 1000.0
+
+    values["occupancy"] = Occupancy.AWAY  # part of the key: one new entry
+    controller.evaluate()
+    assert len(controller.log) == n + 1 and controller.log[-1]["occupancy"] == "away"
 
 
 async def _peak_off(hass: HomeAssistant, freezer: FrozenDateTimeFactory, entry) -> None:

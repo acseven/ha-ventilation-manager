@@ -268,7 +268,7 @@ class Controller:
                 self._save()
         self.decision = decision
         self.bypass = bypass
-        self._log(inputs.now, decision)
+        self._log(inputs.now, decision, inputs)
         self._check_silence(inputs.now)
         for cb in list(self._listeners):
             cb()
@@ -328,13 +328,17 @@ class Controller:
             },
         )
 
-    def _log(self, now: datetime, d: Decision) -> None:
+    def _log(self, now: datetime, d: Decision, inputs: Inputs) -> None:
         # The reason has live numbers: it is data, not part of the change key.
+        # The CO2 value is data too.
         bypass = self.bypass
+        # An entry stored before the occupancy key has no "occupancy": the first decision
+        # after the upgrade adds one entry (accepted).
         key = {
             "speed": d.speed,
             "target": d.target,
             "priority": d.priority.name.lower(),
+            "occupancy": inputs.occupancy.value,
             "unit": self.unit_speed,
             "bypass_target": bypass and bypass.target,
             "bypass_unit": self.position,
@@ -352,6 +356,8 @@ class Controller:
                 "bypass_agree": self._bypass_agree(),
                 "reason": d.reason,
                 "bypass_reason": bypass and bypass.reason,
+                "occupancy_source": inputs.occupancy_source,
+                "co2": inputs.co2.fresh(inputs.now, self.config.age("co2")),
             },
         ]
         self._save()
