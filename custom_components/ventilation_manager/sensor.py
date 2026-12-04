@@ -1,7 +1,7 @@
 """Reason sensor: which priority decided (an enum state: manual, safety, peak, house, schedule,
-base). The full text (`would send X: reason`) is the `detail` attribute, which the recorder
-skips, so changing numbers do not flood the logbook. Bypass sensor: the bypass target (open /
-auto / hold), when the bypass subentry is configured."""
+base). The full text (`send X: reason`, or `would send X: reason` in shadow) is the `detail`
+attribute, which the recorder skips, so changing numbers do not flood the logbook. Bypass
+sensor: the bypass target (open / auto / hold), when the bypass subentry is configured."""
 
 from typing import Any
 
@@ -37,11 +37,12 @@ class ReasonSensor(VentEntity, SensorEntity):
         d = self.controller.decision
         if d is None:
             return {}
+        verb = "send" if self.controller.bindings.send else "would send"
         return {
             "target": d.target,
             "would_send": d.speed,
             "until": d.until.isoformat() if d.until else None,
-            "detail": f"would send {d.speed}: {d.reason}" if d.speed else d.reason,
+            "detail": f"{verb} {d.speed}: {d.reason}" if d.speed else d.reason,
         }
 
 

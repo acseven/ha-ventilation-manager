@@ -15,6 +15,7 @@ CONF_CLIMATE = "climate_entity"
 CONF_REMOTE = "remote_entity"
 CONF_INDOOR_TEMP = "indoor_temp_sensor"
 CONF_SILENCE = "silence_minutes"  # a repair issue after the unit is silent this long
+CONF_SEND = "send_commands"  # off = shadow: decide and log, send nothing
 # wet_room
 CONF_ROOM = "room"
 CONF_SENSOR = "humidity_sensor"

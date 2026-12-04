@@ -35,11 +35,6 @@ from .engine.model import (
 from .entry_config import Bindings
 from .storage import dump_state, load_state
 
-# Commands are OFF in this version: the engine decides and shows "would send X", nothing goes
-# to the unit. `_send` is the only place that could send. A later change turns this into a
-# config option.
-SEND_COMMANDS = False
-
 # While nothing is sent, the engine must not believe it sent: keep these State fields.
 _COMMAND_FIELDS = ("last_command", "last_command_at", "prev_command")
 # Timers that only run while the engine runs: cleared after a pause or a stale restore, so a
@@ -258,7 +253,7 @@ class Controller:
             decision, state = decide(cfg, inputs, self.state)
             if self.mode == MODE_HOLIDAY:
                 decision = replace(decision, reason=f"holiday: {decision.reason}")
-            if not SEND_COMMANDS:
+            if not self.bindings.send:
                 state = replace(state, **{k: getattr(self.state, k) for k in _COMMAND_FIELDS})
             self._send(decision.speed)
             if cfg.bypass is not None:
@@ -279,10 +274,10 @@ class Controller:
             cb()
 
     def _send(self, command: str | None, what: str | None = None) -> None:
-        """The only command path: a remote command (a speed, or a bypass command name). Off:
-        see `SEND_COMMANDS`. Besides the engine's own check, it sends only while the unit is
-        available and its last report is fresh."""
-        if not SEND_COMMANDS:
+        """The only command path: a remote command (a speed, or a bypass command name). Off
+        while the entry's `send_commands` is off (shadow). Besides the engine's own check, it
+        sends only while the unit is available and its last report is fresh."""
+        if not self.bindings.send:
             return
         speed = what or command  # for the log lines
         if command is None:

@@ -8,7 +8,8 @@
           "climate_entity": "Entidade climate da unidade",
           "remote_entity": "Remote da unidade (comandos)",
           "indoor_temp_sensor": "Sensor de temperatura interior",
-          "silence_minutes": "Unidade em silêncio (minutos até um aviso de reparação)"
+          "silence_minutes": "Unidade em silêncio (minutos até um aviso de reparação)",
+          "send_commands": "Enviar comandos à unidade (desligado = sombra: decide e regista apenas)"
         }
       },
       "reconfigure": {
@@ -17,7 +18,8 @@
           "climate_entity": "Entidade climate da unidade",
           "remote_entity": "Remote da unidade (comandos)",
           "indoor_temp_sensor": "Sensor de temperatura interior",
-          "silence_minutes": "Unidade em silêncio (minutos até um aviso de reparação)"
+          "silence_minutes": "Unidade em silêncio (minutos até um aviso de reparação)",
+          "send_commands": "Enviar comandos à unidade (desligado = sombra: decide e regista apenas)"
         }
       }
     },

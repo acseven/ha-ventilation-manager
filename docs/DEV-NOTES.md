@@ -74,11 +74,12 @@ Planned keys:
   boost (BOOST, read as a manual change: the engine never sends BOOST). A gap (None) is not a
   speed change, nor is the first reading after a restart. Default max age 60 min (gap
   median 10, p90 36, p95 50 min). Temperatures are converted from `unit_of_measurement`.
-- **No command yet.** `SEND_COMMANDS = False`; `Controller._send` is the only command path
+- **Commands only when switched on.** Commands go out only when the entry's `send_commands`
+  (unit form, default off) is on; off is shadow. `Controller._send` is the only command path
   (`ramses_cc.send_command` on the remote entity, command `low` / `medium` / `high`).
   While it is off, the command fields of `State` (`last_command`, `last_command_at`,
   `prev_command`) keep their old values, so the engine never believes it sent. The reason
-  sensor shows "would send X: …". A later change turns the constant into an option.
+  sensor shows "would send X: …".
 - The `Store` (`ventilation_manager.<entry_id>`) holds the engine `State` (`storage.py`, JSON) and
   the control mode and `saved_at`; delayed save, flushed on unload, deleted with the entry. A
   store that does not decode is logged and replaced by a fresh `State`. Only `auto` runs the
@@ -97,8 +98,8 @@ Planned keys:
 - Decision log: one entry per change of (speed, target, priority, unit speed), the last 100,
   in the store; the reason is kept as data (it has live numbers). `agree`: target == unit
   speed (None if one is unknown).
-- Shadow mode: `SEND_COMMANDS = False` is the only gate; there is no user option
-  yet (a later change adds it). Each minute tick counts agree / disagree in
+- Shadow mode: commands go out only when the entry's `send_commands` (unit form, default off)
+  is on; off is shadow. Each minute tick counts agree / disagree in
   `shadow` (store), when both the target and a fresh unit speed (within the unit max age)
   are known; `agree` in the log uses the same fresh speed. The counts are saved every 10
   counted minutes: HA stop does not unload the entry, so a restart loses up to 10 minutes

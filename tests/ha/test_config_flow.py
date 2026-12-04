@@ -77,8 +77,9 @@ async def test_fresh_entry_is_idle_then_rooms_load_the_engine(
     )
     assert r["type"] is FlowResultType.CREATE_ENTRY
     entry = r["result"]
+    # the form defaults
     assert (dict(entry.data), entry.unique_id, entry.subentries) == (
-        {"climate_entity": CLIMATE, "silence_minutes": 120},  # the form default
+        {"climate_entity": CLIMATE, "silence_minutes": 120, "send_commands": False},
         CLIMATE,
         {},
     )
