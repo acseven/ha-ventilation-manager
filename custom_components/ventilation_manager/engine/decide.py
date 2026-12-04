@@ -49,6 +49,7 @@ def decide(cfg: Config, inp: Inputs, state: State) -> tuple[Decision, State]:
     state, peak = _update_peak(cfg, now, state, excess, held, settling, settle)
     state, house = _update_house(cfg, inp, state, mean, held or settle)
     state, party = _update_party(cfg, inp, state)
+    state = _update_arrival(cfg, inp, state)
     if house.text and (missing := set(inp.rooms) - fresh):
         n = len(fresh)
         what = f"house mean of {n} rooms" if mean is not None else f"{n} rooms fresh"
@@ -91,6 +92,7 @@ def _inputs_utc(inp: Inputs) -> Inputs:
         outdoor_unit=_climate_utc(inp.outdoor_unit, "outdoor_unit"),
         outdoor_weather=_climate_utc(inp.outdoor_weather, "outdoor_weather"),
         co2=_reading_utc(inp.co2, "co2"),
+        arrival_at=_utc(inp.arrival_at, "arrival_at"),
     )
 
 
@@ -107,6 +109,8 @@ _STATE_TIMES = (
     "bypass_since",
     "bypass_changed_at",
     "bypass_switched_at",
+    "away_since",
+    "arrival_latched_at",
 )
 
 
@@ -498,6 +502,28 @@ def _update_party(cfg: Config, inp: Inputs, state: State) -> tuple[State, _Note]
     return replace(state, party_high=high), _Note(text)
 
 
+# --- arrival: away episode and latch ------------------------------------------------
+
+
+def _update_arrival(cfg: Config, inp: Inputs, state: State) -> State:
+    """Track the away episode and latch the first arrival in it."""
+    now = inp.now
+    away = inp.occupancy is Occupancy.AWAY
+    if away and not state.away_active:
+        state = replace(state, away_active=True, away_since=now, arrival_latched_at=None)
+    elif not away and state.away_active:
+        state = replace(state, away_active=False)
+    at = inp.arrival_at
+    if (
+        state.arrival_latched_at is None
+        and at is not None
+        and state.away_since is not None
+        and state.away_since <= at <= now
+    ):
+        state = replace(state, arrival_latched_at=at)
+    return state
+
+
 # --- priority choice and command -----------------------------------------------------
 
 
@@ -539,6 +565,16 @@ def _choose(
     notes = "; ".join(n.text for n in (peak, house) if n.text)
     suffix = f"; {notes}" if notes else ""
     local = now.astimezone(cfg.tz).time()
+    arrived = state.arrival_latched_at
+    if arrived is not None and occupancy is not Occupancy.PARTY:
+        end = arrived + cfg.arrival_purge_for
+        if now < end:
+            left = _minutes(end - now)
+            reason = f"arrival: purge {left} min left (flag {_hm(cfg, arrived)}){suffix}"
+            speed = cfg.arrival_purge_speed
+            return Decision(speed, speed, reason, Priority.SCHEDULE)
+        if occupancy is Occupancy.AWAY:
+            occupancy = Occupancy.NORMAL  # arrived: away no longer lowers the base
     if occupancy is not Occupancy.NORMAL:
         what = f"{occupancy.value} ({source})" if source else occupancy.value
         if occupancy is Occupancy.PARTY:
