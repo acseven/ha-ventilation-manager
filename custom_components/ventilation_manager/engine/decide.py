@@ -48,12 +48,13 @@ def decide(cfg: Config, inp: Inputs, state: State) -> tuple[Decision, State]:
     state, settle, settling = _settle(cfg, now, state, fresh)
     state, peak = _update_peak(cfg, now, state, excess, held, settling, settle)
     state, house = _update_house(cfg, inp, state, mean, held or settle)
+    state, party = _update_party(cfg, inp, state)
     if house.text and (missing := set(inp.rooms) - fresh):
         n = len(fresh)
         what = f"house mean of {n} rooms" if mean is not None else f"{n} rooms fresh"
         house = replace(house, text=f"{house.text}; {what}, {_names(missing)} missing")
     decision = _choose(
-        cfg, now, state, manual, fault, peak, house, inp.occupancy, inp.occupancy_source
+        cfg, now, state, manual, fault, peak, house, party, inp.occupancy, inp.occupancy_source
     )
     return _command(cfg, now, unit, state, decision)
 
@@ -479,6 +480,24 @@ def _update_house(
     return started, _Note(f"start: Δ {ah.delta:.1f} g/m³ > {start_d} for {confirm} min {ah.text()}")
 
 
+# --- party CO2 guard ----------------------------------------------------------------
+
+
+def _update_party(cfg: Config, inp: Inputs, state: State) -> tuple[State, _Note]:
+    """Party CO2 guard: on above `co2_on`, off below `co2_off`; off at night and outside party."""
+    if inp.occupancy is not Occupancy.PARTY or _night(cfg, inp.now):
+        return replace(state, party_high=False), _Note()
+    co2 = inp.co2.fresh(inp.now, cfg.age("co2"))
+    if co2 is None:
+        return state, _Note("co2 unavailable", stale=state.party_high)
+    high = co2 > cfg.co2_on or (state.party_high and co2 >= cfg.co2_off)
+    text = f"co2 {co2:.0f} ppm"
+    if high:
+        above = co2 > cfg.co2_on
+        text += f" > {cfg.co2_on:.0f}, high" if above else f", high until < {cfg.co2_off:.0f}"
+    return replace(state, party_high=high), _Note(text)
+
+
 # --- priority choice and command -----------------------------------------------------
 
 
@@ -490,6 +509,7 @@ def _choose(
     fault: bool,
     peak: _Note,
     house: _Note,
+    party: _Note,
     occupancy: Occupancy,
     source: str,
 ) -> Decision:
@@ -520,8 +540,14 @@ def _choose(
     suffix = f"; {notes}" if notes else ""
     local = now.astimezone(cfg.tz).time()
     if occupancy is not Occupancy.NORMAL:
-        speed = cfg.away_speed if occupancy is Occupancy.AWAY else cfg.party_speed
         what = f"{occupancy.value} ({source})" if source else occupancy.value
+        if occupancy is Occupancy.PARTY:
+            if party.stale:
+                return Decision(None, None, f"{what}: {party.text}; hold", Priority.SCHEDULE)
+            speed = cfg.party_high_speed if state.party_high else cfg.party_speed
+            note = f": {party.text}" if party.text else ""
+            return Decision(speed, speed, f"{what}{note}{suffix}", Priority.SCHEDULE)
+        speed = cfg.away_speed
         return Decision(speed, speed, f"{what}{suffix}", Priority.SCHEDULE)
     for slot in cfg.schedule:
         if slot.window.contains(local):
