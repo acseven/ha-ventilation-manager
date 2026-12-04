@@ -1,6 +1,7 @@
 """Runs the engine for one entry: reads the bound entities, calls `decide()` on each input
 change and every minute, keeps the engine `State` across restarts, and feeds the entities."""
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import replace
@@ -121,6 +122,8 @@ class Controller:
         self._last_speed: Speed | None = None  # last speed that was not None
         self._out_since: datetime | None = None  # the presence clock (all trackers out since)
         self._cal: dict[str, tuple[datetime, list[CalEvent]]] = {}  # calendar -> (read at, events)
+        # Last calendar read attempt: a failed one is retried after `CAL_REFRESH`, not per tick.
+        self._cal_tried: datetime | None = None
         self._stopped = False  # a calendar read that ends after the unload decides nothing
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list[Callable[[], None]] = []
@@ -236,7 +239,7 @@ class Controller:
         self.evaluate()
         self._compare()
         calendars = self._calendars()
-        if any(e not in self._cal or now - self._cal[e][0] > CAL_REFRESH for e in calendars):
+        if calendars and (self._cal_tried is None or now - self._cal_tried >= CAL_REFRESH):
             self.hass.async_create_task(self._refresh_calendars(now))
 
     @callback
@@ -480,23 +483,26 @@ class Controller:
         """Read the bound calendars into the cache (one service call), then re-evaluate.
         Returns False when no calendar is bound. A failed call, or a calendar missing from the
         response, keeps its old cache: that counts as no events once older than `CAL_MAX_AGE`."""
+        self._cal_tried = now
         entities = self._calendars()
         if not entities:
             return False
         resp: dict[str, Any] = {}
         try:
-            resp = await self.hass.services.async_call(
-                "calendar",
-                "get_events",
-                {
-                    "entity_id": entities,
-                    "start_date_time": now.isoformat(),
-                    "duration": {"days": 1},
-                },
-                blocking=True,
-                return_response=True,
-            )
-        except HomeAssistantError as err:
+            # A calendar that never answers must not hold the start-up (or the tick).
+            async with asyncio.timeout(10):
+                resp = await self.hass.services.async_call(
+                    "calendar",
+                    "get_events",
+                    {
+                        "entity_id": entities,
+                        "start_date_time": now.isoformat(),
+                        "duration": {"days": 1},
+                    },
+                    blocking=True,
+                    return_response=True,
+                )
+        except (HomeAssistantError, TimeoutError) as err:
             _LOGGER.debug("Calendars not read, keeping the cached events: %r", err)
         if self._stopped:  # unloaded during the read: no late decision, store write or command
             return True
@@ -523,8 +529,7 @@ class Controller:
         if s is None:
             return None
         if kind is TrackerKind.OWNTRACKS:
-            # shortcut: the fix time is read as epoch seconds only; HA's owntracks keeps
-            # `update_timestamp` as a datetime (or absent): accept that too when agreed.
+            # OwnTracks: the fix time (aware datetime); absent means unknown, no fallback.
             return epoch_signal(s.attributes.get("update_timestamp"))
         return s.last_reported
 

@@ -61,8 +61,12 @@ def test_parse_events_skips_bad_items() -> None:
 def test_epoch_signal() -> None:
     at = datetime(2026, 1, 15, 20, 0, tzinfo=UTC)
     stamp = at.timestamp()
-    assert epoch_signal(stamp) == at
-    assert epoch_signal(str(int(stamp))) == at
+    assert epoch_signal(stamp) == at  # epoch seconds
+    assert epoch_signal(str(int(stamp))) == at  # epoch seconds as text
+    assert epoch_signal(at) == at  # an aware datetime, as HA keeps it: returned as is
+    assert epoch_signal(datetime(2026, 1, 15, 20, 0)) is None  # naive
+    # an ISO string with an offset, as after a restore
+    assert epoch_signal("2026-01-15T12:00:00+00:00") == datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
     assert epoch_signal(None) is None
     assert epoch_signal("x") is None
     assert epoch_signal(True) is None

@@ -64,8 +64,9 @@ def _states(hass: HomeAssistant) -> None:
 
 
 def _tracker(hass: HomeAssistant, entity_id: str, state: str = "not_home") -> None:
-    """A tracker reporting now: OwnTracks carries its fix time, the others a new report."""
-    attrs = {"update_timestamp": dt_util.utcnow().timestamp()} if entity_id == OWNTRACKS else {}
+    """A tracker reporting now: OwnTracks carries its fix time (an aware datetime, as HA
+    keeps it), the others a new report."""
+    attrs = {"update_timestamp": dt_util.utcnow()} if entity_id == OWNTRACKS else {}
     hass.states.async_set(entity_id, state, attrs)
 
 
@@ -192,6 +193,46 @@ async def test_calendar_error_keeps_the_cache_then_drops_it(
     await _tick(hass, freezer, 2)  # 3 h 01 min
     assert _result(entry) == (Speed.MEDIUM, "")
     assert calls  # the tick kept trying (every 15 minutes from the cache time)
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_a_slow_calendar_read_does_not_block_the_start(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """A calendar that does not answer in time is skipped: the entry loads and decides."""
+    async_mock_service(
+        hass,
+        "calendar",
+        "get_events",
+        raise_exception=TimeoutError("calendar slow"),
+        supports_response=SupportsResponse.ONLY,
+    )
+    entry = _entry(hass, travel_calendar=TRAVEL)
+    _states(hass)
+    await _setup(hass, entry)
+    await _tick(hass, freezer, 6)
+    assert _result(entry) == (Speed.MEDIUM, "")
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_a_failed_calendar_read_is_retried_after_15_minutes(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    calls = async_mock_service(
+        hass,
+        "calendar",
+        "get_events",
+        raise_exception=HomeAssistantError("calendar down"),
+        supports_response=SupportsResponse.ONLY,
+    )
+    entry = _entry(hass, travel_calendar=TRAVEL)
+    _states(hass)
+    await _setup(hass, entry)
+    assert len(calls) == 1  # the start call
+    await _tick(hass, freezer, 14)
+    assert len(calls) == 1
+    await _tick(hass, freezer, 2)  # +16 min: one retry, not one per tick
+    assert len(calls) == 2
 
 
 @pytest.mark.freeze_time(NOON)

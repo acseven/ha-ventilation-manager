@@ -39,14 +39,24 @@ def parse_events(raw: Iterable[Mapping[str, Any]], tz: tzinfo) -> list[CalEvent]
 
 
 def epoch_signal(value: Any) -> datetime | None:
-    """The OwnTracks `update_timestamp` (epoch seconds, a number or a numeric string) as an
-    aware datetime. Anything else (None, text, a bool, out of range): None."""
+    """OwnTracks `update_timestamp` as an aware datetime. HA keeps it as an aware datetime
+    (it is an ISO string after a restore); epoch seconds (number or numeric string) also work.
+    Anything else, a naive datetime, a bool, out of range: None."""
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else None
     if isinstance(value, bool) or not isinstance(value, int | float | str):
         return None
     try:
         return datetime.fromtimestamp(float(value), UTC)
     except OverflowError, OSError, ValueError:
-        return None
+        pass
+    if isinstance(value, str):
+        try:
+            at = datetime.fromisoformat(value)
+        except ValueError:
+            return None
+        return at if at.tzinfo is not None else None
+    return None
 
 
 def parse_arrival(value: str | None, tz: tzinfo) -> datetime | None:
