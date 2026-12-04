@@ -47,9 +47,10 @@ def decide(cfg: Config, inp: Inputs, state: State) -> tuple[Decision, State]:
     mean, excess, fresh = _rooms(cfg, inp)
     state, settle, settling = _settle(cfg, now, state, fresh)
     state, peak = _update_peak(cfg, now, state, excess, held, settling, settle)
+    # Before house: an arrival ends the away quiet-hours exemption at once (R30).
+    state = _update_arrival(cfg, inp, state)
     state, house = _update_house(cfg, inp, state, mean, held or settle)
     state, party = _update_party(cfg, inp, state)
-    state = _update_arrival(cfg, inp, state)
     if house.text and (missing := set(inp.rooms) - fresh):
         n = len(fresh)
         what = f"house mean of {n} rooms" if mean is not None else f"{n} rooms fresh"

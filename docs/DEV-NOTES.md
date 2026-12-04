@@ -186,7 +186,8 @@ Planned keys:
   2. safety (defrost / fault reported by the unit);
   3. wet-room peak boost (immediate; high, max 2 h; medium 22:00-08:00);
   4. house humidity on absolute-humidity hysteresis (start Δ > 2.0 g/m³ for 30 min, hold while
-     Δ > 0.7); quiet hours (default 22:00-07:00) block start and hold, but not wet-room peaks;
+     Δ > 0.7); quiet hours (default 22:00-07:00) block start and hold, but not wet-room peaks
+     and not while away (R30);
   5. schedule (night / day, 11h slowdown, bypass);
   6. base speed.
   One source decides the speed. Each change records its reason.

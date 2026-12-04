@@ -127,6 +127,15 @@ def test_arrival_restores_quiet_hours() -> None:
     assert "quiet hours: house boost stopped" in d.reason
 
 
+def test_arrival_in_quiet_hours_stops_house_boost_same_tick() -> None:
+    state = replace(RUNNING, away_active=True, away_since=at(20, 0))
+    hot = {"house_ah": 13.0, "outside": 10.0, "unit": Speed.HIGH}
+    d, s = run([away(at(22, 30), arrival=at(22, 25), **hot)], state)
+    assert s.arrival_latched_at == at(22, 25)
+    assert s.boost_kind is None
+    assert "quiet hours: house boost stopped" in d.reason
+
+
 def test_peak_fires_during_quiet_hours() -> None:
     d, s = run([inputs(at(3, 0), unit=Speed.LOW, wc_up=20.0)])
     assert s.boost_kind is BoostKind.PEAK

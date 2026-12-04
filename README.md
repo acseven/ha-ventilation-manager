@@ -20,7 +20,7 @@ priorities picks the speed and records the reason for each change.
 - **House humidity**: a boost starts when, for 30 min, the house mean RH is high (on above 72 %,
   off below 67 %) and the inside air is wetter than the outside air by more than 2.0 g/m³
   (absolute humidity). It holds while Δ > 0.7 g/m³, and stops after 15 min below 67 %.
-  Quiet hours (default 22:00-07:00) block it; wet-room peaks still run.
+  Quiet hours (default 22:00-07:00) block it, except while away; wet-room peaks still run.
 - **Outside air**: the unit's own outdoor sensors first, a weather entity as fallback.
 - **Stale inputs**: each input has a max age. A decision that needs a missing or stale input is
   held, never guessed.
