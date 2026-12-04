@@ -244,6 +244,60 @@
         "already_configured": "Esta entrada já tem um deste tipo.",
         "reconfigure_successful": "Guardado."
       }
+    },
+    "occupancy": {
+      "entry_type": "Ocupação (ausência, festa)",
+      "initiate_flow": {
+        "user": "Adicionar ocupação"
+      },
+      "step": {
+        "user": {
+          "title": "Ocupação (ausência, festa)",
+          "data": {
+            "away_helper": "Interruptor de ausência (input boolean)",
+            "party_helper": "Interruptor de festa (input boolean)",
+            "arrival_entity": "Hora de chegada (input datetime, data e hora)",
+            "travel_calendar": "Calendário de viagens",
+            "family_calendar": "Calendário da família",
+            "party_keywords": "Palavras de festa no título de um evento da família (separe com vírgulas)",
+            "trackers_owntracks": "Rastreadores OwnTracks",
+            "trackers_companion": "Rastreadores da app Companion",
+            "trackers_other": "Outros rastreadores",
+            "tracker_max_age": "Um rastreador mais antigo que isto conta como desconhecido (min)",
+            "co2_sensor": "Sensor de CO2",
+            "co2_max_age": "Leitura de CO2 válida durante (min)"
+          }
+        },
+        "reconfigure": {
+          "title": "Ocupação (ausência, festa)",
+          "data": {
+            "away_helper": "Interruptor de ausência (input boolean)",
+            "party_helper": "Interruptor de festa (input boolean)",
+            "arrival_entity": "Hora de chegada (input datetime, data e hora)",
+            "travel_calendar": "Calendário de viagens",
+            "family_calendar": "Calendário da família",
+            "party_keywords": "Palavras de festa no título de um evento da família (separe com vírgulas)",
+            "trackers_owntracks": "Rastreadores OwnTracks",
+            "trackers_companion": "Rastreadores da app Companion",
+            "trackers_other": "Outros rastreadores",
+            "tracker_max_age": "Um rastreador mais antigo que isto conta como desconhecido (min)",
+            "co2_sensor": "Sensor de CO2",
+            "co2_max_age": "Leitura de CO2 válida durante (min)"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "sensor_in_wet_room": "O sensor {error} já é sensor de uma divisão húmida. Um sensor pode estar numa divisão húmida ou nas divisões da casa, não nos dois.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
     }
   },
   "selector": {

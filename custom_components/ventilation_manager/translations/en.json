@@ -244,6 +244,60 @@
         "already_configured": "This entry already has one of this type.",
         "reconfigure_successful": "Saved."
       }
+    },
+    "occupancy": {
+      "entry_type": "Occupancy (away, party)",
+      "initiate_flow": {
+        "user": "Add occupancy"
+      },
+      "step": {
+        "user": {
+          "title": "Occupancy (away, party)",
+          "data": {
+            "away_helper": "Away switch (input boolean)",
+            "party_helper": "Party switch (input boolean)",
+            "arrival_entity": "Arrival time (input datetime, date and time)",
+            "travel_calendar": "Travel calendar",
+            "family_calendar": "Family calendar",
+            "party_keywords": "Party words in a family event title (separate with commas)",
+            "trackers_owntracks": "OwnTracks trackers",
+            "trackers_companion": "Companion app trackers",
+            "trackers_other": "Other trackers",
+            "tracker_max_age": "A tracker older than this counts as unknown (min)",
+            "co2_sensor": "CO2 sensor",
+            "co2_max_age": "CO2 reading valid for (min)"
+          }
+        },
+        "reconfigure": {
+          "title": "Occupancy (away, party)",
+          "data": {
+            "away_helper": "Away switch (input boolean)",
+            "party_helper": "Party switch (input boolean)",
+            "arrival_entity": "Arrival time (input datetime, date and time)",
+            "travel_calendar": "Travel calendar",
+            "family_calendar": "Family calendar",
+            "party_keywords": "Party words in a family event title (separate with commas)",
+            "trackers_owntracks": "OwnTracks trackers",
+            "trackers_companion": "Companion app trackers",
+            "trackers_other": "Other trackers",
+            "tracker_max_age": "A tracker older than this counts as unknown (min)",
+            "co2_sensor": "CO2 sensor",
+            "co2_max_age": "CO2 reading valid for (min)"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "sensor_in_wet_room": "The sensor {error} is already a wet-room sensor. A sensor can be in a wet room or in the house rooms, not both.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
     }
   },
   "selector": {

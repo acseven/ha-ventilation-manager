@@ -10,11 +10,16 @@ from datetime import time, timedelta, tzinfo
 from typing import Any
 
 from .const import (
+    CONF_ARRIVAL,
     CONF_AUTO_CMD,
+    CONF_AWAY_HELPER,
     CONF_BYPASS_POSITION,
     CONF_CLIMATE,
+    CONF_CO2,
+    CONF_CO2_MAX_AGE,
     CONF_CONFIRM,
     CONF_DAILY_RELEASE,
+    CONF_FAMILY_CAL,
     CONF_HOLD_DELTA,
     CONF_INDOOR_TEMP,
     CONF_MARGIN,
@@ -29,6 +34,8 @@ from .const import (
     CONF_OPEN_CMD,
     CONF_OUT_RH,
     CONF_OUT_TEMP,
+    CONF_PARTY_HELPER,
+    CONF_PARTY_WORDS,
     CONF_QUIET_END,
     CONF_QUIET_START,
     CONF_REMOTE,
@@ -41,16 +48,23 @@ from .const import (
     CONF_SLOW_MAX_AGE,
     CONF_SLOW_ROOMS,
     CONF_START_DELTA,
+    CONF_TRACKER_AGE,
+    CONF_TRACKERS_COMPANION,
+    CONF_TRACKERS_OTHER,
+    CONF_TRACKERS_OWNTRACKS,
+    CONF_TRAVEL_CAL,
     CONF_WEATHER,
     CONF_WEATHER_MAX_AGE,
     SINGLE,
     SUB_BYPASS,
     SUB_HOUSE,
+    SUB_OCCUPANCY,
     SUB_OUTSIDE,
     SUB_SCHEDULE,
     SUB_WET_ROOM,
 )
 from .engine.model import BypassConfig, Config, PeakRule, Speed, Window
+from .engine.presence import DEFAULT_TRACKER_AGE, TrackerKind
 
 _D = Config()
 _B = BypassConfig()
@@ -101,6 +115,11 @@ DEFAULTS: Mapping[str, Mapping[str, Any]] = {
         CONF_MIN_OUTDOOR: _B.min_outdoor,
         CONF_DAILY_RELEASE: _B.daily_release,
     },
+    SUB_OCCUPANCY: {
+        CONF_TRACKER_AGE: _min(DEFAULT_TRACKER_AGE),
+        CONF_CO2_MAX_AGE: _min(_D.max_age),
+        CONF_PARTY_WORDS: "",
+    },
 }
 
 
@@ -120,6 +139,15 @@ class Bindings:
     bypass_position: str | None = None
     bypass_open: str | None = None  # remote command names
     bypass_auto: str | None = None
+    away_helper: str | None = None
+    party_helper: str | None = None
+    arrival: str | None = None
+    travel_calendar: str | None = None
+    family_calendar: str | None = None
+    party_keywords: tuple[str, ...] = ()
+    trackers: tuple[tuple[str, TrackerKind], ...] = ()  # (entity, kind)
+    tracker_max_age: timedelta = DEFAULT_TRACKER_AGE
+    co2: str | None = None
 
 
 def room_key(name: str) -> str:
@@ -164,6 +192,7 @@ def build(
     outside = single.get(SUB_OUTSIDE, {})
     sched = single.get(SUB_SCHEDULE, {})
     bypass = single.get(SUB_BYPASS)
+    occ = single.get(SUB_OCCUPANCY, {})
 
     rooms: dict[str, str] = {}
     room_max_age: dict[str, timedelta] = {}
@@ -185,6 +214,17 @@ def build(
         rooms[sensor] = sensor
         key = CONF_SLOW_MAX_AGE if sensor in slow else CONF_MAX_AGE
         room_max_age[sensor] = _minutes(house, SUB_HOUSE, key)
+    # Every tracker with its kind, in the form's order; the same entity twice is an error.
+    trackers: list[tuple[str, TrackerKind]] = []
+    for key, kind in (
+        (CONF_TRACKERS_OWNTRACKS, TrackerKind.OWNTRACKS),
+        (CONF_TRACKERS_COMPANION, TrackerKind.COMPANION),
+        (CONF_TRACKERS_OTHER, TrackerKind.OTHER),
+    ):
+        for entity in occ.get(key) or []:
+            if any(entity == e for e, _ in trackers):
+                raise ValueError(f"tracker {entity} configured twice")
+            trackers.append((entity, kind))
 
     cfg = Config(
         tz=tz,
@@ -204,6 +244,7 @@ def build(
             **_D.input_max_age,
             "outdoor_unit": _minutes(outside, SUB_OUTSIDE, CONF_MAX_AGE),
             "outdoor_weather": _minutes(outside, SUB_OUTSIDE, CONF_WEATHER_MAX_AGE),
+            "co2": _minutes(occ, SUB_OCCUPANCY, CONF_CO2_MAX_AGE),
         },
         min_rooms=int(_get(house, SUB_HOUSE, CONF_MIN_ROOMS)),
         bypass=None
@@ -234,6 +275,19 @@ def build(
         bypass_position=(bypass or {}).get(CONF_BYPASS_POSITION),
         bypass_open=(bypass or {}).get(CONF_OPEN_CMD),
         bypass_auto=(bypass or {}).get(CONF_AUTO_CMD),
+        away_helper=occ.get(CONF_AWAY_HELPER),
+        party_helper=occ.get(CONF_PARTY_HELPER),
+        arrival=occ.get(CONF_ARRIVAL),
+        travel_calendar=occ.get(CONF_TRAVEL_CAL),
+        family_calendar=occ.get(CONF_FAMILY_CAL),
+        party_keywords=tuple(
+            w.strip()
+            for w in str(_get(occ, SUB_OCCUPANCY, CONF_PARTY_WORDS)).split(",")
+            if w.strip()
+        ),
+        trackers=tuple(trackers),
+        tracker_max_age=_minutes(occ, SUB_OCCUPANCY, CONF_TRACKER_AGE),
+        co2=occ.get(CONF_CO2),
     )
 
 

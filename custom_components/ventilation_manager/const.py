@@ -8,7 +8,8 @@ SUB_HOUSE = "house"
 SUB_OUTSIDE = "outside"
 SUB_SCHEDULE = "schedule"
 SUB_BYPASS = "bypass"
-SINGLE = frozenset({SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS})
+SUB_OCCUPANCY = "occupancy"
+SINGLE = frozenset({SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS, SUB_OCCUPANCY})
 
 # entry data (the unit; the climate entity is the entry's unique id)
 CONF_CLIMATE = "climate_entity"
@@ -49,6 +50,19 @@ CONF_MIN_OUTDOOR = "min_outdoor"  # °C
 CONF_OPEN_CMD = "open_command"
 CONF_AUTO_CMD = "auto_command"
 CONF_DAILY_RELEASE = "daily_release"
+# occupancy (all optional)
+CONF_AWAY_HELPER = "away_helper"  # input_boolean
+CONF_PARTY_HELPER = "party_helper"  # input_boolean
+CONF_ARRIVAL = "arrival_entity"  # input_datetime
+CONF_TRAVEL_CAL = "travel_calendar"  # calendar
+CONF_FAMILY_CAL = "family_calendar"  # calendar
+CONF_PARTY_WORDS = "party_keywords"  # text, comma separated
+CONF_TRACKERS_OWNTRACKS = "trackers_owntracks"  # device_tracker, many
+CONF_TRACKERS_COMPANION = "trackers_companion"  # device_tracker, many
+CONF_TRACKERS_OTHER = "trackers_other"  # device_tracker, many
+CONF_TRACKER_AGE = "tracker_max_age"  # minutes
+CONF_CO2 = "co2_sensor"  # sensor
+CONF_CO2_MAX_AGE = "co2_max_age"  # minutes
 
 PLATFORMS = ["binary_sensor", "fan", "select", "sensor"]
 

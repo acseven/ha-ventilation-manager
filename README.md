@@ -70,7 +70,9 @@ repository from a link needs a GitHub connection in the Marketplace.
    - **House**: room humidity sensors, slow sensors, rooms needed for the mean, start and hold Δ,
      confirmation time;
    - **Outside**: the unit's outdoor humidity and temperature, a weather fallback;
-   - **Schedule**: quiet hours, the night peak window and the peak speed at night.
+   - **Schedule**: quiet hours, the night peak window and the peak speed at night;
+   - **Bypass**: the bypass position sensor, free-cooling set point and margin, the remote command names;
+   - **Occupancy**: away and party switches, an arrival time helper, travel and family calendars with party words, presence trackers, and a CO2 sensor. All fields are optional. The calendars and trackers only matter in shadow review until a founder-approved binding.
 
 The entry stays idle until it has a **House** part with enough rooms. Every value can be changed
 later with **Reconfigure**; the entry reloads.

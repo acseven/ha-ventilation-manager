@@ -1,6 +1,7 @@
 """Runs the engine for one entry: reads the bound entities, calls `decide()` on each input
 change and every minute, keeps the engine `State` across restarts, and feeds the entities."""
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import replace
@@ -10,6 +11,7 @@ from typing import Any
 from homeassistant.const import UnitOfTemperature
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.core import State as HaState
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.helpers.storage import Store
@@ -27,12 +29,15 @@ from .engine.model import (
     Config,
     Decision,
     Inputs,
+    Occupancy,
     Priority,
     Reading,
     Speed,
     State,
 )
+from .engine.presence import CalEvent, Tracker, TrackerKind, calendar_mode, presence_away
 from .entry_config import Bindings
+from .occupancy import epoch_signal, parse_arrival, parse_events, resolve
 from .storage import dump_state, load_state
 
 # While nothing is sent, the engine must not believe it sent: keep these State fields.
@@ -52,6 +57,8 @@ _SINCE_FIELDS = dict.fromkeys(
 STORE_VERSION = 1
 SAVE_DELAY = 10  # seconds
 TICK = timedelta(minutes=1)
+CAL_MAX_AGE = timedelta(hours=3)  # older: the calendar source is silent (no events)
+CAL_REFRESH = timedelta(minutes=15)  # the tick refreshes an older calendar cache
 SHADOW_SAVE = 10  # counted shadow minutes between store writes
 LOG_SIZE = 100  # decision log entries kept (one per change of the log key, see `_log`)
 _SHADOW_COUNTS = ("agree", "disagree", "bypass_agree", "bypass_disagree")
@@ -113,6 +120,11 @@ class Controller:
         self._unit_fresh: Speed | None = None  # the unit speed within the unit max age
         self._unit_changed_at: datetime | None = None
         self._last_speed: Speed | None = None  # last speed that was not None
+        self._out_since: datetime | None = None  # the presence clock (all trackers out since)
+        self._cal: dict[str, tuple[datetime, list[CalEvent]]] = {}  # calendar -> (read at, events)
+        # Last calendar read attempt: a failed one is retried after `CAL_REFRESH`, not per tick.
+        self._cal_tried: datetime | None = None
+        self._stopped = False  # a calendar read that ends after the unload decides nothing
         self._listeners: list[Callable[[], None]] = []
         self._unsubs: list[Callable[[], None]] = []
 
@@ -140,6 +152,13 @@ class Controller:
                     shadow.get("since"), str | None
                 ):
                     self.shadow = {"since": shadow.get("since"), **counts}
+            try:
+                since = datetime.fromisoformat(data.get("out_since"))
+                self._out_since = (
+                    since if since.tzinfo is not None and since <= dt_util.utcnow() else None
+                )
+            except TypeError, ValueError:
+                self._out_since = None
         b = self.bindings
         watched = [
             e
@@ -150,16 +169,30 @@ class Controller:
                 b.outdoor_temp,
                 b.weather,
                 b.bypass_position,
+                b.away_helper,
+                b.party_helper,
+                b.arrival,
+                b.travel_calendar,
+                b.family_calendar,
+                b.co2,
             )
             if e
         ] + list(b.rooms.values())
+        watched += [e for e, _ in b.trackers]
         self._unsubs = [
             async_track_state_change_event(self.hass, watched, self._on_change),
             async_track_time_interval(self.hass, self._on_tick, TICK),
         ]
-        self.evaluate()
+        if calendars := self._calendars():
+            self._unsubs.append(
+                async_track_state_change_event(self.hass, calendars, self._on_calendar_change)
+            )
+        # The first decision sees the calendar events: the refresh re-evaluates by itself.
+        if not await self._refresh_calendars(dt_util.utcnow()):
+            self.evaluate()
 
     async def async_stop(self) -> None:
+        self._stopped = True
         for unsub in self._unsubs:
             unsub()
         # A reload starts a new controller that does not know the issue: it would never clear.
@@ -205,6 +238,13 @@ class Controller:
     def _on_tick(self, now: datetime) -> None:
         self.evaluate()
         self._compare()
+        calendars = self._calendars()
+        if calendars and (self._cal_tried is None or now - self._cal_tried >= CAL_REFRESH):
+            self.hass.async_create_task(self._refresh_calendars(now))
+
+    @callback
+    def _on_calendar_change(self, ev: Event) -> None:
+        self.hass.async_create_task(self._refresh_calendars(dt_util.utcnow()))
 
     def _compare(self) -> None:
         """Count one minute of shadow comparison (only when the target and a fresh unit speed
@@ -371,6 +411,7 @@ class Controller:
             "mode": self.mode,
             "log": self.log,
             "shadow": self.shadow,
+            "out_since": self._out_since.isoformat() if self._out_since else None,
             "saved_at": dt_util.utcnow().isoformat(),
         }
 
@@ -410,6 +451,7 @@ class Controller:
         if weather is not None and (t := _float(weather.attributes.get("temperature"))) is not None:
             unit = weather.attributes.get("temperature_unit", UnitOfTemperature.CELSIUS)
             w_temp = TemperatureConverter.convert(t, unit, UnitOfTemperature.CELSIUS)
+        occupancy, source = self._occupancy(now)
         return Inputs(
             now=now,
             unit_speed=_seen(climate, speed),
@@ -422,4 +464,94 @@ class Controller:
                 _seen(weather, weather and _float(weather.attributes.get("humidity"))),
                 _seen(weather, w_temp),
             ),
+            occupancy=occupancy,
+            occupancy_source=source,
+            co2=self._number(b.co2),
+            # The flag is local time without a zone: the HA zone makes it aware (slice 3
+            # latches it per away episode; only HA writes the helper).
+            arrival_at=parse_arrival(
+                s.state if (s := self._get(b.arrival)) else None, self.config.tz
+            ),
         )
+
+    # --- occupancy -------------------------------------------------------------------
+
+    def _calendars(self) -> list[str]:
+        return [e for e in (self.bindings.travel_calendar, self.bindings.family_calendar) if e]
+
+    async def _refresh_calendars(self, now: datetime) -> bool:
+        """Read the bound calendars into the cache (one service call), then re-evaluate.
+        Returns False when no calendar is bound. A failed call, or a calendar missing from the
+        response, keeps its old cache: that counts as no events once older than `CAL_MAX_AGE`."""
+        self._cal_tried = now
+        entities = self._calendars()
+        if not entities:
+            return False
+        resp: dict[str, Any] = {}
+        try:
+            # A calendar that never answers must not hold the start-up (or the tick).
+            async with asyncio.timeout(10):
+                resp = await self.hass.services.async_call(
+                    "calendar",
+                    "get_events",
+                    {
+                        "entity_id": entities,
+                        "start_date_time": now.isoformat(),
+                        "duration": {"days": 1},
+                    },
+                    blocking=True,
+                    return_response=True,
+                )
+        except (HomeAssistantError, TimeoutError) as err:
+            _LOGGER.debug("Calendars not read, keeping the cached events: %r", err)
+        if self._stopped:  # unloaded during the read: no late decision, store write or command
+            return True
+        for entity in entities:
+            if isinstance(events := resp.get(entity), dict):
+                parsed = parse_events(events.get("events") or [], self.config.tz)
+                self._cal[entity] = (now, parsed)
+        self.evaluate()
+        return True
+
+    def _events(self, entity: str | None, now: datetime) -> list[CalEvent]:
+        """The cached events of a bound calendar; none when unbound or older than `CAL_MAX_AGE`."""
+        if entity is None or entity not in self._cal or now - self._cal[entity][0] > CAL_MAX_AGE:
+            return []
+        return self._cal[entity][1]
+
+    def _is_on(self, entity_id: str | None) -> bool:
+        """A helper is a switch, not a sensor: off, unknown, unavailable or missing is not on."""
+        s = self._get(entity_id)
+        return s is not None and s.state == "on"
+
+    def _signal(self, kind: TrackerKind, s: HaState | None) -> datetime | None:
+        """The freshness signal of a tracker: the OwnTracks fix time, else its last report."""
+        if s is None:
+            return None
+        if kind is TrackerKind.OWNTRACKS:
+            # OwnTracks: the fix time (aware datetime); absent means unknown, no fallback.
+            return epoch_signal(s.attributes.get("update_timestamp"))
+        return s.last_reported
+
+    def _occupancy(self, now: datetime) -> tuple[Occupancy, str]:
+        """The one occupancy for the engine and its source: helpers > calendar > presence."""
+        b = self.bindings
+        cal = calendar_mode(
+            self._events(b.travel_calendar, now),
+            self._events(b.family_calendar, now),
+            now,
+            self.config.tz,
+            b.party_keywords,
+        )
+        trackers = [
+            Tracker(kind, s.state if s else None, self._signal(kind, s))
+            for entity, kind in b.trackers
+            for s in [self._get(entity)]
+        ]
+        away, out_since = presence_away(
+            trackers, now, self._out_since, dict.fromkeys(TrackerKind, b.tracker_max_age)
+        )
+        if out_since != self._out_since:  # the 6 h clock must survive a restart
+            self._out_since = out_since
+            self._save()
+        return resolve(self._is_on(b.party_helper), self._is_on(b.away_helper), cal, away)

@@ -192,6 +192,23 @@ async def test_bypass_subentry_uses_the_defaults_and_loads(hass: HomeAssistant) 
     assert entry.runtime_data.bindings.bypass_open == "cmd_open"
 
 
+async def test_occupancy_subentry_uses_the_defaults_and_loads(hass: HomeAssistant) -> None:
+    entry = await _entry(hass)
+    assert entry.runtime_data.bindings.co2 is None
+    r = await _add(hass, entry, "occupancy", {})
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    (sub,) = [s for s in entry.subentries.values() if s.subentry_type == "occupancy"]
+    assert sub.data == {"party_keywords": "", "tracker_max_age": 240, "co2_max_age": 45}
+    assert entry.runtime_data.config.age("co2").total_seconds() == 45 * 60
+    r = await _edit(hass, entry, "occupancy", {"co2_sensor": "sensor.hall_co2"})
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
+    assert entry.runtime_data.bindings.co2 == "sensor.hall_co2"
+    r = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "occupancy"), context={"source": SOURCE_USER}
+    )
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "already_configured")
+
+
 async def test_reconfigure_house_updates_and_reloads(hass: HomeAssistant) -> None:
     entry = await _entry(hass)
     r = await _edit(hass, entry, "house", {"room_sensors": DRY, "min_rooms": 3})
