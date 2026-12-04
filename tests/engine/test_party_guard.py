@@ -55,6 +55,8 @@ def test_hysteresis() -> None:
         d, state = run(steps[:n])
         assert d.target is target
         assert state.party_high is (target is Speed.HIGH)
+        if n == 2:
+            assert d.reason.startswith("party (helper): co2 900 ppm, high until < 800")
 
 
 def test_night_cap() -> None:

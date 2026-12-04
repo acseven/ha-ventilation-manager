@@ -491,7 +491,10 @@ def _update_party(cfg: Config, inp: Inputs, state: State) -> tuple[State, _Note]
     if co2 is None:
         return state, _Note("co2 unavailable", stale=state.party_high)
     high = co2 > cfg.co2_on or (state.party_high and co2 >= cfg.co2_off)
-    text = f"co2 {co2:.0f} ppm" + (f" > {cfg.co2_on:.0f}, high" if high else "")
+    text = f"co2 {co2:.0f} ppm"
+    if high:
+        above = co2 > cfg.co2_on
+        text += f" > {cfg.co2_on:.0f}, high" if above else f", high until < {cfg.co2_off:.0f}"
     return replace(state, party_high=high), _Note(text)
 
 
