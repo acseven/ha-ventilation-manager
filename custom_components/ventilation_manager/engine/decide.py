@@ -1,7 +1,8 @@
 """Decision engine: one function picks the fan speed with explicit priorities.
 
 Priorities, highest first: manual > safety > wet-room peak boost > house-humidity boost >
-schedule > base. Pure function of (config, inputs, state); time comes only from `inputs.now`.
+schedule > base. An away or party occupancy replaces the schedule and base (same priority as
+the schedule). Pure function of (config, inputs, state); time comes only from `inputs.now`.
 All datetimes must be timezone-aware; durations are computed in UTC, daily windows in
 `Config.tz`.
 """
@@ -17,6 +18,7 @@ from .model import (
     Config,
     Decision,
     Inputs,
+    Occupancy,
     Priority,
     Reading,
     Speed,
@@ -50,7 +52,9 @@ def decide(cfg: Config, inp: Inputs, state: State) -> tuple[Decision, State]:
         n = len(fresh)
         what = f"house mean of {n} rooms" if mean is not None else f"{n} rooms fresh"
         house = replace(house, text=f"{house.text}; {what}, {_names(missing)} missing")
-    decision = _choose(cfg, now, state, manual, fault, peak, house)
+    decision = _choose(
+        cfg, now, state, manual, fault, peak, house, inp.occupancy, inp.occupancy_source
+    )
     return _command(cfg, now, unit, state, decision)
 
 
@@ -85,6 +89,7 @@ def _inputs_utc(inp: Inputs) -> Inputs:
         indoor_temp=_reading_utc(inp.indoor_temp, "indoor_temp"),
         outdoor_unit=_climate_utc(inp.outdoor_unit, "outdoor_unit"),
         outdoor_weather=_climate_utc(inp.outdoor_weather, "outdoor_weather"),
+        co2=_reading_utc(inp.co2, "co2"),
     )
 
 
@@ -485,6 +490,8 @@ def _choose(
     fault: bool,
     peak: _Note,
     house: _Note,
+    occupancy: Occupancy,
+    source: str,
 ) -> Decision:
     if manual is not None:
         return replace(manual, reason=manual.reason + _underneath(cfg, now, state))
@@ -512,6 +519,10 @@ def _choose(
     notes = "; ".join(n.text for n in (peak, house) if n.text)
     suffix = f"; {notes}" if notes else ""
     local = now.astimezone(cfg.tz).time()
+    if occupancy is not Occupancy.NORMAL:
+        speed = cfg.away_speed if occupancy is Occupancy.AWAY else cfg.party_speed
+        what = f"{occupancy.value} ({source})" if source else occupancy.value
+        return Decision(speed, speed, f"{what}{suffix}", Priority.SCHEDULE)
     for slot in cfg.schedule:
         if slot.window.contains(local):
             reason = f"schedule: {slot.name}{suffix}"
