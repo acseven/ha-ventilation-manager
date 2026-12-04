@@ -52,6 +52,14 @@ class BoostKind(StrEnum):
     HOUSE = "house"
 
 
+class Occupancy(StrEnum):
+    """Who is home, resolved by the HA layer (helpers, calendar, presence)."""
+
+    NORMAL = "normal"
+    AWAY = "away"
+    PARTY = "party"
+
+
 @dataclass(frozen=True, slots=True)
 class Reading[T]:
     """One input value and when it was last seen. `value=None` means unknown or unavailable."""
@@ -158,6 +166,9 @@ class Config:
     quiet_hours: Window = Window(time(22, 0), time(7, 0))
     schedule: tuple[ScheduleSlot, ...] = ()
     base_speed: Speed = Speed.MEDIUM
+    # away / party base (the HA layer sets the occupancy)
+    away_speed: Speed = Speed.LOW
+    party_speed: Speed = Speed.MEDIUM
     # A speed change made outside the engine is respected for this long.
     recent_change: timedelta = timedelta(minutes=30)
     # Inputs older than their max age count as unavailable. `max_age` is the default;
@@ -228,6 +239,9 @@ class Inputs:
     indoor_temp: Reading[float] = Reading()  # indoor temperature reported by the unit
     outdoor_unit: Climate = Climate()  # the unit's own outdoor sensors (preferred)
     outdoor_weather: Climate = Climate()  # weather source (fallback)
+    occupancy: Occupancy = Occupancy.NORMAL
+    occupancy_source: str = ""  # for the reason text: "helper", "calendar", "presence"
+    co2: Reading[float] = Reading()  # ppm of the one CO2 sensor
 
 
 @dataclass(frozen=True, slots=True)
