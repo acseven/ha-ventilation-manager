@@ -8,9 +8,10 @@ priorities picks the speed and records the reason for each change.
 [![Validate](https://github.com/acseven/ha-ventilation-manager/actions/workflows/validate.yml/badge.svg)](https://github.com/acseven/ha-ventilation-manager/actions/workflows/validate.yml)
 
 > [!WARNING]
-> **Display only.** This version sends **no command** to the unit. It reads the unit and the
-> sensors, decides, and shows what it would send ("would send medium: …"). Entities, actions and
-> stored data can change without notice.
+> **Shadow by default.** The unit option "Send commands to the unit" is off after install: the
+> integration reads the unit and the sensors, decides, and shows what it would send ("would send
+> medium: …"). Switch it on to control the unit (see [docs/cutover.md](docs/cutover.md)).
+> Entities, actions and stored data can change without notice.
 
 ## What it does
 
@@ -108,7 +109,7 @@ the unit reports again.
 
 ## Limits
 
-- No command is sent to the unit yet (see the warning above).
+- Commands go to the unit only while "Send commands to the unit" is on (see the warning above).
 - Reads the `ramses_cc` `fan_mode` text "speed 1, low" … "speed 3, high"; other units are untested.
 - Diagnostics replace every entity id and room name with a placeholder.
 

@@ -4,6 +4,7 @@ import json
 from dataclasses import replace
 from datetime import time, timedelta
 from pathlib import Path
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -11,6 +12,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_FINAL_WRITE
 from homeassistant.core import Event, HomeAssistant, callback
+from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
@@ -80,7 +82,7 @@ def _entry(
     room: str = "WC",
     climate: str = CLIMATE,
     extra: list[dict] | None = None,
-    **unit: str,
+    **unit: Any,
 ) -> MockConfigEntry:
     wet = {"room": room, "humidity_sensor": WC, "on_above": 10.0, "off_below": 6.0}
     entry = MockConfigEntry(
@@ -199,17 +201,70 @@ async def test_peak_is_shown_and_no_command_is_sent(
 
 @pytest.mark.freeze_time(NOON)
 async def test_the_switch_is_the_only_command_path(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    monkeypatch.setattr(runtime, "SEND_COMMANDS", True)
+    climate = async_mock_service(hass, "climate", "set_fan_mode")
+    ramses = async_mock_service(hass, "ramses_cc", "send_command")
+    entry = _entry(hass, remote_entity=REMOTE, send_commands=True)
+    _states(hass)
+    await _setup(hass, entry)
+    await _tick(hass, freezer, 6)
+    assert [c.data for c in ramses] == [{"entity_id": REMOTE, "command": "high"}]
+    assert climate == []
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_shadow_by_default_sends_nothing(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
     climate = async_mock_service(hass, "climate", "set_fan_mode")
     ramses = async_mock_service(hass, "ramses_cc", "send_command")
     entry = _entry(hass, remote_entity=REMOTE)
     _states(hass)
     await _setup(hass, entry)
     await _tick(hass, freezer, 6)
+    assert ramses == [] and climate == []
+    reason = hass.states.get(_ids(hass, entry)["reason"])
+    assert reason.attributes["detail"].startswith("would send high: ")
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_active_detail_says_send(hass: HomeAssistant, freezer: FrozenDateTimeFactory) -> None:
+    ramses = async_mock_service(hass, "ramses_cc", "send_command")
+    entry = _entry(hass, remote_entity=REMOTE, send_commands=True)
+    _states(hass)
+    await _setup(hass, entry)
+    # The detail says "send" while the command goes out; then the engine waits for the unit.
+    detail = hass.states.get(_ids(hass, entry)["reason"]).attributes["detail"]
+    assert detail.startswith("send high: ")
+    await _tick(hass, freezer, 6)
     assert [c.data for c in ramses] == [{"entity_id": REMOTE, "command": "high"}]
-    assert climate == []
+    detail = hass.states.get(_ids(hass, entry)["reason"]).attributes["detail"]
+    assert "waiting for the unit" in detail and not detail.startswith("would send")
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_the_send_switch_toggles_on_reconfigure(hass: HomeAssistant) -> None:
+    """Cut-over and rollback: the reconfigured entry reloads with the new gate."""
+    ramses = async_mock_service(hass, "ramses_cc", "send_command")
+    entry = _entry(hass, remote_entity=REMOTE)
+    _states(hass)
+    await _setup(hass, entry)
+
+    async def set_send(value: bool) -> None:
+        r = await entry.start_reconfigure_flow(hass)
+        r = await hass.config_entries.flow.async_configure(
+            r["flow_id"],
+            {"climate_entity": CLIMATE, "remote_entity": REMOTE, "send_commands": value},
+        )
+        await hass.async_block_till_done()
+        assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
+
+    await set_send(True)  # cut-over: the pending decision goes out at once
+    assert entry.runtime_data.bindings.send
+    assert [c.data for c in ramses] == [{"entity_id": REMOTE, "command": "high"}]
+    await set_send(False)  # rollback: shadow again, nothing more goes out
+    assert not entry.runtime_data.bindings.send and len(ramses) == 1
 
 
 @pytest.mark.parametrize(
@@ -691,12 +746,11 @@ async def test_shadow_sends_nothing_in_any_mode(
 
 @pytest.mark.freeze_time(NOON)
 async def test_the_sender_needs_a_fresh_available_unit(
-    hass: HomeAssistant, freezer: FrozenDateTimeFactory, monkeypatch: pytest.MonkeyPatch
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
-    entry = _entry(hass, remote_entity=REMOTE)
+    entry = _entry(hass, remote_entity=REMOTE, send_commands=True)
     _states(hass, wc=50.0)
     await _setup(hass, entry)
-    monkeypatch.setattr(runtime, "SEND_COMMANDS", True)
     ramses = async_mock_service(hass, "ramses_cc", "send_command")
     controller = entry.runtime_data.controller
     freezer.tick(timedelta(minutes=61))  # the unit's last report is older than 60 min
@@ -867,12 +921,12 @@ async def test_bypass_auto_is_not_compared(
 async def test_the_bypass_sends_its_command_name_when_the_gate_is_on(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,
-    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(runtime, "SEND_COMMANDS", True)
     ramses = async_mock_service(hass, "ramses_cc", "send_command")
-    entry = _entry(hass, extra=BYPASS, remote_entity=REMOTE, indoor_temp_sensor=INDOOR)
+    entry = _entry(
+        hass, extra=BYPASS, remote_entity=REMOTE, indoor_temp_sensor=INDOOR, send_commands=True
+    )
     _states(hass)
     _warm(hass)
     await _setup(hass, entry)

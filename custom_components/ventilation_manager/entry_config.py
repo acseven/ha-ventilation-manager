@@ -34,6 +34,7 @@ from .const import (
     CONF_REMOTE,
     CONF_ROOM,
     CONF_ROOMS,
+    CONF_SEND,
     CONF_SENSOR,
     CONF_SETPOINT,
     CONF_SILENCE,
@@ -115,6 +116,7 @@ class Bindings:
     outdoor_temp: str | None
     weather: str | None
     silence: timedelta = timedelta(minutes=SILENCE_DEFAULT)
+    send: bool = False
     bypass_position: str | None = None
     bypass_open: str | None = None  # remote command names
     bypass_auto: str | None = None
@@ -228,6 +230,7 @@ def build(
         outdoor_temp=outside.get(CONF_OUT_TEMP),
         weather=outside.get(CONF_WEATHER),
         silence=timedelta(minutes=float(unit.get(CONF_SILENCE, SILENCE_DEFAULT))),
+        send=bool(unit.get(CONF_SEND, False)),
         bypass_position=(bypass or {}).get(CONF_BYPASS_POSITION),
         bypass_open=(bypass or {}).get(CONF_OPEN_CMD),
         bypass_auto=(bypass or {}).get(CONF_AUTO_CMD),

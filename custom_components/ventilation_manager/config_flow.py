@@ -53,6 +53,7 @@ from .const import (
     CONF_REMOTE,
     CONF_ROOM,
     CONF_ROOMS,
+    CONF_SEND,
     CONF_SENSOR,
     CONF_SETPOINT,
     CONF_SILENCE,
@@ -102,6 +103,7 @@ def _unit_fields() -> dict:
         vol.Optional(CONF_INDOOR_TEMP): _TEMP,
         # At least the unit's 60-min stale limit: the issue text says the engine holds.
         vol.Required(CONF_SILENCE, default=SILENCE_DEFAULT): _number(60, 1440, 1, "min"),
+        vol.Required(CONF_SEND, default=False): BooleanSelector(),
     }
 
 
