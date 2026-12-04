@@ -384,6 +384,7 @@ def _house_gaps(
 def _update_house(
     cfg: Config, inp: Inputs, state: State, mean: float | None, held: str | None
 ) -> tuple[State, _Note]:
+    """House boost start, hold and stop. Quiet hours do not apply while away (R30)."""
     now = inp.now
 
     # House high: hysteresis on the house mean RH. A gap restarts the "high since" timer.
@@ -421,7 +422,8 @@ def _update_house(
         source_switched_at=switched_at,
     )
 
-    quiet = cfg.quiet_hours.contains(now.astimezone(cfg.tz).time())
+    away = inp.occupancy is Occupancy.AWAY and state.arrival_latched_at is None
+    quiet = not away and cfg.quiet_hours.contains(now.astimezone(cfg.tz).time())
     stop = replace(state, boost_kind=None, boost_started=None)
     hold_d, start_d = f"{cfg.house_hold_delta:.1f}", f"{cfg.house_start_delta:.1f}"
 

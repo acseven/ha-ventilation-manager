@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo
 from custom_components.ventilation_manager.engine.model import (
     BoostKind,
     Config,
+    Inputs,
+    Occupancy,
     Priority,
     Reading,
     Speed,
@@ -23,6 +25,11 @@ RUNNING = State(
     outdoor_source="unit",
     last_command=Speed.HIGH,
 )
+
+
+def away(now: datetime, arrival: datetime | None = None, **kw) -> Inputs:
+    """`inputs()` with occupancy AWAY and the arrival flag, as in test_arrival.py."""
+    return replace(inputs(now, **kw), occupancy=Occupancy.AWAY, arrival_at=arrival)
 
 
 def test_start_above_2_after_30_min_not_before() -> None:
@@ -92,6 +99,32 @@ def test_house_boost_starts_after_quiet_hours_end() -> None:
     steps = [inputs(at(h, m), house_ah=13.0, outside=10.0) for h, m in ((6, 0), (6, 45), (7, 0))]
     _, s = run(steps)
     assert s.boost_kind is BoostKind.HOUSE
+
+
+def test_away_house_boost_starts_in_quiet_hours() -> None:
+    steps = [away(at(22, m), house_ah=13.0, outside=10.0) for m in (0, 30, 59)]
+    d, s = run(steps)
+    assert s.boost_kind is BoostKind.HOUSE
+    assert (d.speed, d.target) == (Speed.HIGH, Speed.HIGH)
+
+
+def test_away_running_house_boost_not_stopped_at_22() -> None:
+    d, s = run([away(at(22, 0), unit=Speed.HIGH, house_ah=13.0, outside=10.0)], RUNNING)
+    assert s.boost_kind is BoostKind.HOUSE
+    assert d.target is Speed.HIGH
+    assert d.reason.startswith("hold:")
+
+
+def test_arrival_restores_quiet_hours() -> None:
+    hot = {"house_ah": 13.0, "outside": 10.0}
+    flag = at(12, 10)
+    arrived = [away(at(12, 0), **hot), away(at(12, 10), arrival=flag, **hot)]  # latches the flag
+    d, s = run([*arrived, *(away(at(22, m), arrival=flag, **hot) for m in (0, 30, 59))])
+    assert s.boost_kind is None
+    assert "quiet hours: house boost blocked" in d.reason
+    d, s = run([*arrived, away(at(22, 0), arrival=flag, unit=Speed.HIGH, **hot)], RUNNING)
+    assert s.boost_kind is None
+    assert "quiet hours: house boost stopped" in d.reason
 
 
 def test_peak_fires_during_quiet_hours() -> None:
