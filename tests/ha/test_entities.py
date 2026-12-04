@@ -619,7 +619,9 @@ async def test_the_log_key_ignores_the_reason_text(hass: HomeAssistant) -> None:
     controller = entry.runtime_data.controller
     n = len(controller.log)
     for text in ("peak off since 12:01", "peak off since 12:02"):
-        controller._log(dt_util.utcnow(), Decision(None, Speed.HIGH, text, Priority.PEAK))
+        now = dt_util.utcnow()
+        decision = Decision(None, Speed.HIGH, text, Priority.PEAK)
+        controller._log(now, decision, controller._inputs(now))
     assert len(controller.log) == n + 1 and controller.log[-1]["reason"].endswith("12:01")
 
 
