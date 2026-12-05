@@ -6,8 +6,10 @@ evaluates daily windows (quiet hours, schedule) in `Config.tz`.
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from enum import IntEnum, StrEnum
+
+TICK = timedelta(minutes=1)  # decision interval of the HA layer; caps a counted run gap
 
 
 class Speed(StrEnum):
@@ -183,6 +185,12 @@ class Config:
     # purge after arrival (plan 7.1)
     arrival_purge_for: timedelta = timedelta(hours=2)
     arrival_purge_speed: Speed = Speed.MEDIUM
+    # pre-purge on the last away day (plan 7.4): window [start, end), at most `for` a day,
+    # while inside minus outside absolute humidity exceeds `house_hold_delta`
+    pre_purge_start: time = time(9, 0)
+    pre_purge_end: time = time(12, 0)
+    pre_purge_for: timedelta = timedelta(hours=2)
+    pre_purge_speed: Speed = Speed.MEDIUM
     # A speed change made outside the engine is respected for this long.
     recent_change: timedelta = timedelta(minutes=30)
     # Inputs older than their max age count as unavailable. `max_age` is the default;
@@ -220,6 +228,10 @@ class Config:
             raise ValueError("co2_off must not exceed co2_on")
         if self.arrival_purge_for <= timedelta(0):
             raise ValueError("arrival_purge_for must be positive")
+        if self.pre_purge_start >= self.pre_purge_end:
+            raise ValueError("pre_purge_start must be before pre_purge_end")
+        if self.pre_purge_for <= timedelta(0):
+            raise ValueError("pre_purge_for must be positive")
         if self.min_rooms < 1:
             raise ValueError("min_rooms must be at least 1")
         if unknown := set(self.input_max_age) - _AGED_INPUTS:
@@ -261,6 +273,7 @@ class Inputs:
     occupancy_source: str = ""  # for the reason text: "helper", "calendar", "presence"
     co2: Reading[float] = Reading()  # ppm of the one CO2 sensor
     arrival_at: datetime | None = None  # HA arrival flag; aware; None = none or unavailable
+    last_away_day: date | None = None  # local last day of the away trip (presence.last_away_day)
 
 
 @dataclass(frozen=True, slots=True)
@@ -278,6 +291,9 @@ class State:
     away_active: bool = False  # the last decision had occupancy AWAY
     away_since: datetime | None = None  # start of the current or last away episode
     arrival_latched_at: datetime | None = None  # the arrival of that episode
+    pre_purge_day: date | None = None  # local day of `pre_purge_used_s`
+    pre_purge_used_s: float = 0.0  # seconds of pre-purge run on that day
+    pre_purge_last: datetime | None = None  # last decision that ran it (None: not running)
     house_high_since: datetime | None = None  # continuously seen high since (gap resets)
     house_high_off_since: datetime | None = None
     house_above_since: datetime | None = None  # Δ > start, continuously since (gap resets)

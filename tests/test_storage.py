@@ -1,7 +1,7 @@
 """State round trip through JSON (no Home Assistant needed)."""
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from custom_components.ventilation_manager.engine.model import BoostKind, Speed, State
 from custom_components.ventilation_manager.storage import dump_state, load_state
@@ -18,6 +18,9 @@ def test_state_round_trip() -> None:
         away_active=True,
         away_since=t,
         arrival_latched_at=t,
+        pre_purge_day=date(2026, 1, 2),
+        pre_purge_used_s=5400.0,
+        pre_purge_last=t,
         last_command=Speed.HIGH,
         last_command_at=t,
         mean_rooms=frozenset(),

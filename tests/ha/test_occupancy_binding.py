@@ -1,7 +1,7 @@
 """The occupancy subentry bound to entities: helpers, calendars, presence, CO2 and the arrival
 flag reach the engine. Entity ids are made up."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import pytest
@@ -150,6 +150,23 @@ async def test_calendar_travel_event_gives_away(
     await _calendar(hass, {TRAVEL: [_all_day("2026-01-13", TODAY, "Trip")]})
     await _tick(hass, freezer, 12)
     assert _result(entry) == (Speed.MEDIUM, "")
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_travel_calendar_gives_the_last_away_day(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    # An all-day trip ends the day before its exclusive end: the last away day is today.
+    await _calendar(hass, {TRAVEL: [_all_day(TODAY, TOMORROW, "Trip")]})
+    entry = _entry(hass, travel_calendar=TRAVEL)
+    _states(hass)
+    await _setup(hass, entry)
+    controller = entry.runtime_data.controller
+    assert controller._inputs(dt_util.utcnow()).last_away_day == date(2026, 1, 15)
+    # No active travel event: none.
+    await _calendar(hass, {TRAVEL: []})
+    await _tick(hass, freezer, 16)
+    assert controller._inputs(dt_util.utcnow()).last_away_day is None
 
 
 @pytest.mark.freeze_time(NOON)

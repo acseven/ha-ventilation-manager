@@ -24,6 +24,7 @@ from .engine.bypass import decide_bypass
 from .engine.decide import decide
 from .engine.hvac import HvacConfig, HvacDecision, HvacInputs, HvacState, HvacUnit, decide_hvac
 from .engine.model import (
+    TICK,
     Bypass,
     BypassDecision,
     Climate,
@@ -36,7 +37,14 @@ from .engine.model import (
     Speed,
     State,
 )
-from .engine.presence import CalEvent, Tracker, TrackerKind, calendar_mode, presence_away
+from .engine.presence import (
+    CalEvent,
+    Tracker,
+    TrackerKind,
+    calendar_mode,
+    last_away_day,
+    presence_away,
+)
 from .entry_config import Bindings
 from .occupancy import epoch_signal, parse_arrival, parse_events, resolve
 from .storage import dump_state, load_state
@@ -57,7 +65,6 @@ _SINCE_FIELDS = dict.fromkeys(
 
 STORE_VERSION = 1
 SAVE_DELAY = 10  # seconds
-TICK = timedelta(minutes=1)
 CAL_MAX_AGE = timedelta(hours=3)  # older: the calendar source is silent (no events)
 CAL_REFRESH = timedelta(minutes=15)  # the tick refreshes an older calendar cache
 SHADOW_SAVE = 10  # counted shadow minutes between store writes
@@ -526,6 +533,7 @@ class Controller:
             arrival_at=parse_arrival(
                 s.state if (s := self._get(b.arrival)) else None, self.config.tz
             ),
+            last_away_day=last_away_day(self._events(b.travel_calendar, now), now, self.config.tz),
         )
 
     # --- occupancy -------------------------------------------------------------------
