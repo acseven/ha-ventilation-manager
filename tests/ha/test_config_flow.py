@@ -209,6 +209,28 @@ async def test_occupancy_subentry_uses_the_defaults_and_loads(hass: HomeAssistan
     assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "already_configured")
 
 
+async def test_climate_subentry_uses_the_defaults_and_loads(hass: HomeAssistant) -> None:
+    entry = await _entry(hass)
+    assert entry.runtime_data.bindings.hvac_units == ()
+    r = await _add(hass, entry, "climate", {})
+    assert r["type"] is FlowResultType.CREATE_ENTRY
+    (sub,) = [s for s in entry.subentries.values() if s.subentry_type == "climate"]
+    assert sub.data == {"hvac_cap": 24.0}
+    data = {"hvac_units": ["climate.split_a"], "hvac_power_sensor": "sensor.hvac_power"}
+    r = await _edit(hass, entry, "climate", data | {"hvac_cap": 23.0})
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
+    b = entry.runtime_data.bindings
+    assert (b.hvac_units, b.hvac_power, b.hvac_cap) == (
+        ("climate.split_a",),
+        "sensor.hvac_power",
+        23.0,
+    )
+    r = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "climate"), context={"source": SOURCE_USER}
+    )
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "already_configured")
+
+
 async def test_reconfigure_house_updates_and_reloads(hass: HomeAssistant) -> None:
     entry = await _entry(hass)
     r = await _edit(hass, entry, "house", {"room_sensors": DRY, "min_rooms": 3})

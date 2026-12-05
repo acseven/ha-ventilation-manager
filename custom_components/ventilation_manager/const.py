@@ -9,7 +9,8 @@ SUB_OUTSIDE = "outside"
 SUB_SCHEDULE = "schedule"
 SUB_BYPASS = "bypass"
 SUB_OCCUPANCY = "occupancy"
-SINGLE = frozenset({SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS, SUB_OCCUPANCY})
+SUB_CLIMATE = "climate"  # the split units (heating cap, shadow only)
+SINGLE = frozenset({SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS, SUB_OCCUPANCY, SUB_CLIMATE})
 
 # entry data (the unit; the climate entity is the entry's unique id)
 CONF_CLIMATE = "climate_entity"
@@ -63,6 +64,11 @@ CONF_TRACKERS_OTHER = "trackers_other"  # device_tracker, many
 CONF_TRACKER_AGE = "tracker_max_age"  # minutes
 CONF_CO2 = "co2_sensor"  # sensor
 CONF_CO2_MAX_AGE = "co2_max_age"  # minutes
+
+# climate (all optional)
+CONF_HVAC_UNITS = "hvac_units"  # climate, many
+CONF_HVAC_POWER = "hvac_power_sensor"  # sensor, power
+CONF_HVAC_CAP = "hvac_cap"  # °C
 
 PLATFORMS = ["binary_sensor", "fan", "select", "sensor"]
 

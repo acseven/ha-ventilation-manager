@@ -21,6 +21,9 @@ from .const import (
     CONF_DAILY_RELEASE,
     CONF_FAMILY_CAL,
     CONF_HOLD_DELTA,
+    CONF_HVAC_CAP,
+    CONF_HVAC_POWER,
+    CONF_HVAC_UNITS,
     CONF_INDOOR_TEMP,
     CONF_MARGIN,
     CONF_MAX_AGE,
@@ -57,17 +60,20 @@ from .const import (
     CONF_WEATHER_MAX_AGE,
     SINGLE,
     SUB_BYPASS,
+    SUB_CLIMATE,
     SUB_HOUSE,
     SUB_OCCUPANCY,
     SUB_OUTSIDE,
     SUB_SCHEDULE,
     SUB_WET_ROOM,
 )
+from .engine.hvac import HvacConfig
 from .engine.model import BypassConfig, Config, PeakRule, Speed, Window
 from .engine.presence import DEFAULT_TRACKER_AGE, TrackerKind
 
 _D = Config()
 _B = BypassConfig()
+_H = HvacConfig()
 
 
 def _min(td: timedelta) -> int:
@@ -120,6 +126,7 @@ DEFAULTS: Mapping[str, Mapping[str, Any]] = {
         CONF_CO2_MAX_AGE: _min(_D.max_age),
         CONF_PARTY_WORDS: "",
     },
+    SUB_CLIMATE: {CONF_HVAC_CAP: _H.cap},
 }
 
 
@@ -148,6 +155,9 @@ class Bindings:
     trackers: tuple[tuple[str, TrackerKind], ...] = ()  # (entity, kind)
     tracker_max_age: timedelta = DEFAULT_TRACKER_AGE
     co2: str | None = None
+    hvac_units: tuple[str, ...] = ()  # climate entities of the split units (shadow only)
+    hvac_power: str | None = None
+    hvac_cap: float = 24.0  # °C
 
 
 def room_key(name: str) -> str:
@@ -193,6 +203,7 @@ def build(
     sched = single.get(SUB_SCHEDULE, {})
     bypass = single.get(SUB_BYPASS)
     occ = single.get(SUB_OCCUPANCY, {})
+    hvac = single.get(SUB_CLIMATE, {})
 
     rooms: dict[str, str] = {}
     room_max_age: dict[str, timedelta] = {}
@@ -288,6 +299,9 @@ def build(
         trackers=tuple(trackers),
         tracker_max_age=_minutes(occ, SUB_OCCUPANCY, CONF_TRACKER_AGE),
         co2=occ.get(CONF_CO2),
+        hvac_units=tuple(dict.fromkeys(hvac.get(CONF_HVAC_UNITS) or [])),
+        hvac_power=hvac.get(CONF_HVAC_POWER),
+        hvac_cap=float(_get(hvac, SUB_CLIMATE, CONF_HVAC_CAP)),
     )
 
 

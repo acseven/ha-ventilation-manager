@@ -298,6 +298,37 @@
         "already_configured": "This entry already has one of this type.",
         "reconfigure_successful": "Saved."
       }
+    },
+    "climate": {
+      "entry_type": "Climate (heating cap)",
+      "initiate_flow": {
+        "user": "Add climate"
+      },
+      "step": {
+        "user": {
+          "title": "Climate (heating cap)",
+          "data": {
+            "hvac_units": "Split unit climate entities",
+            "hvac_power_sensor": "HVAC power sensor",
+            "hvac_cap": "Heating cap (°C)"
+          }
+        },
+        "reconfigure": {
+          "title": "Climate (heating cap)",
+          "data": {
+            "hvac_units": "Split unit climate entities",
+            "hvac_power_sensor": "HVAC power sensor",
+            "hvac_cap": "Heating cap (°C)"
+          }
+        }
+      },
+      "error": {
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
     }
   },
   "selector": {
@@ -349,6 +380,14 @@
           "open": "open",
           "auto": "auto",
           "hold": "hold"
+        }
+      },
+      "hvac_cap": {
+        "name": "Heating cap {unit}",
+        "state": {
+          "over_cap": "Over the cap",
+          "within_cap": "Within the cap",
+          "hold": "Hold"
         }
       }
     },

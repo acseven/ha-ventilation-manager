@@ -24,6 +24,9 @@
       },
       "bypass": {
         "default": "mdi:valve"
+      },
+      "hvac_cap": {
+        "default": "mdi:thermometer-alert"
       }
     }
   },

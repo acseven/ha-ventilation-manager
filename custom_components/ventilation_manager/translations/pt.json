@@ -298,6 +298,37 @@
         "already_configured": "Esta entrada já tem um deste tipo.",
         "reconfigure_successful": "Guardado."
       }
+    },
+    "climate": {
+      "entry_type": "Climatização (limite de aquecimento)",
+      "initiate_flow": {
+        "user": "Adicionar climatização"
+      },
+      "step": {
+        "user": {
+          "title": "Climatização (limite de aquecimento)",
+          "data": {
+            "hvac_units": "Entidades climate das unidades split",
+            "hvac_power_sensor": "Sensor de potência da climatização",
+            "hvac_cap": "Limite de aquecimento (°C)"
+          }
+        },
+        "reconfigure": {
+          "title": "Climatização (limite de aquecimento)",
+          "data": {
+            "hvac_units": "Entidades climate das unidades split",
+            "hvac_power_sensor": "Sensor de potência da climatização",
+            "hvac_cap": "Limite de aquecimento (°C)"
+          }
+        }
+      },
+      "error": {
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
     }
   },
   "selector": {
@@ -349,6 +380,14 @@
           "open": "aberto",
           "auto": "auto",
           "hold": "em espera"
+        }
+      },
+      "hvac_cap": {
+        "name": "Limite de aquecimento {unit}",
+        "state": {
+          "over_cap": "Acima do limite",
+          "within_cap": "Dentro do limite",
+          "hold": "Em espera"
         }
       }
     },
