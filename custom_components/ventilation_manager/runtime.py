@@ -35,7 +35,14 @@ from .engine.model import (
     Speed,
     State,
 )
-from .engine.presence import CalEvent, Tracker, TrackerKind, calendar_mode, presence_away
+from .engine.presence import (
+    CalEvent,
+    Tracker,
+    TrackerKind,
+    calendar_mode,
+    last_away_day,
+    presence_away,
+)
 from .entry_config import Bindings
 from .occupancy import epoch_signal, parse_arrival, parse_events, resolve
 from .storage import dump_state, load_state
@@ -472,6 +479,7 @@ class Controller:
             arrival_at=parse_arrival(
                 s.state if (s := self._get(b.arrival)) else None, self.config.tz
             ),
+            last_away_day=last_away_day(self._events(b.travel_calendar, now), now, self.config.tz),
         )
 
     # --- occupancy -------------------------------------------------------------------
