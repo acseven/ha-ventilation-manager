@@ -298,6 +298,42 @@
         "already_configured": "Esta entrada já tem um deste tipo.",
         "reconfigure_successful": "Guardado."
       }
+    },
+    "climate": {
+      "entry_type": "Climatização (limite de aquecimento)",
+      "initiate_flow": {
+        "user": "Adicionar climatização"
+      },
+      "step": {
+        "user": {
+          "title": "Climatização (limite de aquecimento)",
+          "data": {
+            "hvac_units": "Entidades climate das unidades split",
+            "hvac_power_sensor": "Sensor de potência da climatização",
+            "hvac_cap": "Limite de aquecimento (°C)"
+          }
+        },
+        "reconfigure": {
+          "title": "Climatização (limite de aquecimento)",
+          "data": {
+            "hvac_units": "Entidades climate das unidades split",
+            "hvac_power_sensor": "Sensor de potência da climatização",
+            "hvac_cap": "Limite de aquecimento (°C)"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Indique o nome da divisão.",
+        "off_above_on": "O nível de fim não pode exceder o nível de início.",
+        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
+        "room_exists": "Já existe uma divisão húmida com este nome.",
+        "sensor_in_wet_room": "O sensor {error} já é sensor de uma divisão húmida. Um sensor pode estar numa divisão húmida ou nas divisões da casa, não nos dois.",
+        "invalid_config": "Configuração inválida: {error}"
+      },
+      "abort": {
+        "already_configured": "Esta entrada já tem um deste tipo.",
+        "reconfigure_successful": "Guardado."
+      }
     }
   },
   "selector": {
@@ -349,6 +385,14 @@
           "open": "aberto",
           "auto": "auto",
           "hold": "em espera"
+        }
+      },
+      "hvac_cap": {
+        "name": "Limite de aquecimento {unit}",
+        "state": {
+          "over_cap": "Acima do limite",
+          "within_cap": "Dentro do limite",
+          "hold": "Em espera"
         }
       }
     },

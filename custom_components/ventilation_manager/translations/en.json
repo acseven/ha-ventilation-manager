@@ -298,6 +298,42 @@
         "already_configured": "This entry already has one of this type.",
         "reconfigure_successful": "Saved."
       }
+    },
+    "climate": {
+      "entry_type": "Climate (heating cap)",
+      "initiate_flow": {
+        "user": "Add climate"
+      },
+      "step": {
+        "user": {
+          "title": "Climate (heating cap)",
+          "data": {
+            "hvac_units": "Split unit climate entities",
+            "hvac_power_sensor": "HVAC power sensor",
+            "hvac_cap": "Heating cap (°C)"
+          }
+        },
+        "reconfigure": {
+          "title": "Climate (heating cap)",
+          "data": {
+            "hvac_units": "Split unit climate entities",
+            "hvac_power_sensor": "HVAC power sensor",
+            "hvac_cap": "Heating cap (°C)"
+          }
+        }
+      },
+      "error": {
+        "invalid_room": "Enter a room name.",
+        "off_above_on": "The clear level must not exceed the start level.",
+        "hold_above_start": "The hold Δ must not exceed the start Δ.",
+        "room_exists": "A wet room with this name exists.",
+        "sensor_in_wet_room": "The sensor {error} is already a wet-room sensor. A sensor can be in a wet room or in the house rooms, not both.",
+        "invalid_config": "Invalid configuration: {error}"
+      },
+      "abort": {
+        "already_configured": "This entry already has one of this type.",
+        "reconfigure_successful": "Saved."
+      }
     }
   },
   "selector": {
@@ -349,6 +385,14 @@
           "open": "open",
           "auto": "auto",
           "hold": "hold"
+        }
+      },
+      "hvac_cap": {
+        "name": "Heating cap {unit}",
+        "state": {
+          "over_cap": "Over the cap",
+          "within_cap": "Within the cap",
+          "hold": "Hold"
         }
       }
     },

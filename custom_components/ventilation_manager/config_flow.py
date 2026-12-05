@@ -1,5 +1,5 @@
 """Config flow: one entry per unit (entry data); subentries wet_room, house, outside, schedule,
-bypass, occupancy."""
+bypass, occupancy, climate."""
 
 from collections.abc import Mapping
 from typing import Any
@@ -40,6 +40,9 @@ from .const import (
     CONF_DAILY_RELEASE,
     CONF_FAMILY_CAL,
     CONF_HOLD_DELTA,
+    CONF_HVAC_CAP,
+    CONF_HVAC_POWER,
+    CONF_HVAC_UNITS,
     CONF_INDOOR_TEMP,
     CONF_MARGIN,
     CONF_MAX_AGE,
@@ -77,6 +80,7 @@ from .const import (
     DOMAIN,
     SINGLE,
     SUB_BYPASS,
+    SUB_CLIMATE,
     SUB_HOUSE,
     SUB_OCCUPANCY,
     SUB_OUTSIDE,
@@ -181,6 +185,12 @@ def _schema(kind: str) -> vol.Schema:
             ),
             vol.Optional(CONF_CO2): _entity("sensor", "carbon_dioxide"),
             vol.Required(CONF_CO2_MAX_AGE, default=d[CONF_CO2_MAX_AGE]): _MINUTES,
+        }
+    elif kind == SUB_CLIMATE:
+        fields = {
+            vol.Optional(CONF_HVAC_UNITS): _entity("climate", multiple=True),
+            vol.Optional(CONF_HVAC_POWER): _entity("sensor", "power"),
+            vol.Required(CONF_HVAC_CAP, default=d[CONF_HVAC_CAP]): _number(10, 35, 0.5, "°C"),
         }
     else:  # SUB_SCHEDULE
         speeds = SelectSelector(
@@ -342,5 +352,13 @@ class _SubentryFlow(ConfigSubentryFlow):
 
 _FLOWS: dict[str, type[ConfigSubentryFlow]] = {
     kind: type(f"{kind}SubentryFlow", (_SubentryFlow,), {"kind": kind})
-    for kind in (SUB_WET_ROOM, SUB_HOUSE, SUB_OUTSIDE, SUB_SCHEDULE, SUB_BYPASS, SUB_OCCUPANCY)
+    for kind in (
+        SUB_WET_ROOM,
+        SUB_HOUSE,
+        SUB_OUTSIDE,
+        SUB_SCHEDULE,
+        SUB_BYPASS,
+        SUB_OCCUPANCY,
+        SUB_CLIMATE,
+    )
 }

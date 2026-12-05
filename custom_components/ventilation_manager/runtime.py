@@ -22,6 +22,7 @@ from .const import DOMAIN, MODE_AUTO, MODE_HOLIDAY, MODE_MANUAL, MODES
 from .engine.backtest import parse_speed
 from .engine.bypass import decide_bypass
 from .engine.decide import decide
+from .engine.hvac import HvacConfig, HvacDecision, HvacInputs, HvacState, HvacUnit, decide_hvac
 from .engine.model import (
     Bypass,
     BypassDecision,
@@ -115,6 +116,11 @@ class Controller:
         self.shadow: dict[str, Any] = {"since": None, **dict.fromkeys(_SHADOW_COUNTS, 0)}
         self.bypass: BypassDecision | None = None
         self.position: bool | None = None  # the bypass position sensor (None: unknown)
+        # Climate (heating cap, shadow only: no command to any climate entity, ever).
+        self._hvac_cfg = HvacConfig(cap=bindings.hvac_cap)
+        self._hvac_state = HvacState()
+        self.hvac: HvacDecision | None = None
+        self.hvac_current: dict[str, float | None] = {}  # unit -> current temperature, °C
         self._position_fresh: bool | None = None
         self.unit_speed: Speed | None = None
         self._unit_fresh: Speed | None = None  # the unit speed within the unit max age
@@ -175,9 +181,10 @@ class Controller:
                 b.travel_calendar,
                 b.family_calendar,
                 b.co2,
+                b.hvac_power,
             )
             if e
-        ] + list(b.rooms.values())
+        ] + [*b.rooms.values(), *b.hvac_units]
         watched += [e for e, _ in b.trackers]
         self._unsubs = [
             async_track_state_change_event(self.hass, watched, self._on_change),
@@ -308,10 +315,50 @@ class Controller:
                 self._save()
         self.decision = decision
         self.bypass = bypass
+        self._evaluate_hvac(inputs.now)
         self._log(inputs.now, decision, inputs)
         self._check_silence(inputs.now)
         for cb in list(self._listeners):
             cb()
+
+    def _evaluate_hvac(self, now: datetime) -> None:
+        """The heating cap decision for the bound units. Read only: nothing is sent. No bound
+        unit: no work. A stale or unavailable input is a gap (None), and the engine holds."""
+        b = self.bindings
+        if not b.hvac_units:
+            return
+        units = []
+        self.hvac_current = {}
+        for entity in b.hvac_units:
+            s = self._get(entity)
+            gone = s is None or s.state in ("unavailable", "unknown")
+            attrs = {} if s is None else s.attributes
+            action = attrs.get("hvac_action")
+            units.append(
+                HvacUnit(
+                    entity,
+                    mode=Reading() if gone else _seen(s, s.state),
+                    action=_seen(s, None if gone or not isinstance(action, str) else action),
+                    target=self._temperature(s, attrs.get("temperature")),
+                )
+            )
+            self.hvac_current[entity] = self._temperature(s, attrs.get("current_temperature")).value
+        power = self._get(b.hvac_power)
+        watts = power and _float(power.state)
+        if watts is not None and power.attributes.get("unit_of_measurement") == "kW":
+            watts *= 1000
+        self.hvac, self._hvac_state = decide_hvac(
+            self._hvac_cfg, HvacInputs(tuple(units), _seen(power, watts)), self._hvac_state, now
+        )
+
+    def _temperature(self, s: HaState | None, value: Any) -> Reading[float]:
+        """A climate temperature attribute in °C (the attribute is in the HA system unit)."""
+        t = None if s is None or s.state in ("unavailable", "unknown") else _float(value)
+        if t is not None:
+            t = TemperatureConverter.convert(
+                t, self.hass.config.units.temperature_unit, UnitOfTemperature.CELSIUS
+            )
+        return _seen(s, t)
 
     def _send(self, command: str | None, what: str | None = None) -> None:
         """The only command path: a remote command (a speed, or a bypass command name). Off

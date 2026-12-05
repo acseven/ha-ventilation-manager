@@ -40,6 +40,10 @@ Planned keys:
     weather source, used while the primary is unknown / unavailable (it goes unknown after each
     `ramses_cc` reload). Confirmation delay for "outside air drier";
   - `schedule`: night, 11h slowdown, bypass windows, quiet hours (default 22:00-07:00).
+  - `climate` (R23 K-2, all optional, shadow only): split-unit `climate` entities, the HVAC power
+    sensor, the heating cap (default 24 °C). The controller reads them into the K-1 engine
+    (`engine/hvac.py`) on each update and shows one enum sensor per unit (over / within the cap /
+    hold). It never calls a climate service. No units bound: no work, no entities.
 - Subentries that own entities get their **own device** (`DeviceEntryType.SERVICE`; one device =
   one entry and at most one subentry since 2026.7). Add entities with
   `async_add_entities(..., config_subentry_id=…)`.

@@ -1,7 +1,8 @@
 """Reason sensor: which priority decided (an enum state: manual, safety, peak, house, schedule,
 base). The full text (`send X: reason`, or `would send X: reason` in shadow) is the `detail`
 attribute, which the recorder skips, so changing numbers do not flood the logbook. Bypass
-sensor: the bypass target (open / auto / hold), when the bypass subentry is configured."""
+sensor: the bypass target (open / auto / hold), when the bypass subentry is configured.
+Heating cap sensor: one per unit of the climate subentry (shadow only)."""
 
 from typing import Any
 
@@ -10,6 +11,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VentConfigEntry
+from .const import SUB_CLIMATE
 from .engine.model import Priority
 from .entity import VentEntity
 
@@ -20,6 +22,13 @@ async def async_setup_entry(
     add([ReasonSensor(entry, "reason")])
     if entry.runtime_data.config is not None and entry.runtime_data.config.bypass is not None:
         add([BypassSensor(entry, "bypass")])
+    controller = entry.runtime_data.controller
+    if controller is not None and controller.bindings.hvac_units:
+        sub = next(s for s in entry.subentries.values() if s.subentry_type == SUB_CLIMATE)
+        add(
+            [HvacCapSensor(entry, sub.subentry_id, u) for u in controller.bindings.hvac_units],
+            config_subentry_id=sub.subentry_id,
+        )
 
 
 class ReasonSensor(VentEntity, SensorEntity):
@@ -64,3 +73,43 @@ class BypassSensor(VentEntity, SensorEntity):
         if b is None:
             return {}
         return {"reason": b.reason, "would_send": b.command, "position": self.controller.position}
+
+
+class HvacCapSensor(VentEntity, SensorEntity):
+    """Shadow sensor of the heating cap for one bound unit: over the cap, within it, or hold
+    (not known, not heating, or cap off). Nothing is sent to the unit."""
+
+    _attr_device_class = SensorDeviceClass.ENUM
+    _attr_options = ["over_cap", "within_cap", "hold"]
+    _unrecorded_attributes = frozenset({"detail"})
+
+    def __init__(self, entry: VentConfigEntry, subentry_id: str, unit: str) -> None:
+        super().__init__(entry, "hvac_cap", subentry_id, "Climate")
+        self.unit = unit
+        self._attr_unique_id = f"{subentry_id}_hvac_cap_{unit}"
+        state = self.controller.hass.states.get(unit)
+        self._attr_translation_placeholders = {"unit": state.name if state else unit}
+
+    def _decision(self):
+        d = self.controller.hvac
+        return next((u for u in d.units if u.name == self.unit), None) if d else None
+
+    @property
+    def native_value(self) -> str | None:
+        u = self._decision()
+        if u is None:
+            return None
+        return "hold" if u.over_cap is None else "over_cap" if u.over_cap else "within_cap"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        u, c = self._decision(), self.controller
+        if u is None or c.hvac is None:
+            return {}
+        return {
+            "cap": c.bindings.hvac_cap,
+            "would_set": u.shadow_target,  # shown only: nothing is sent
+            "current_temperature": c.hvac_current.get(self.unit),
+            "heating_active": c.hvac.heating_active,
+            "detail": u.text,
+        }
