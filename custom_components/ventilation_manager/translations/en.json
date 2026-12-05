@@ -323,11 +323,6 @@
         }
       },
       "error": {
-        "invalid_room": "Enter a room name.",
-        "off_above_on": "The clear level must not exceed the start level.",
-        "hold_above_start": "The hold Δ must not exceed the start Δ.",
-        "room_exists": "A wet room with this name exists.",
-        "sensor_in_wet_room": "The sensor {error} is already a wet-room sensor. A sensor can be in a wet room or in the house rooms, not both.",
         "invalid_config": "Invalid configuration: {error}"
       },
       "abort": {

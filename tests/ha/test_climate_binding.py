@@ -15,6 +15,7 @@ from pytest_homeassistant_custom_component.common import (
     async_mock_service,
 )
 
+from custom_components.ventilation_manager import runtime
 from custom_components.ventilation_manager.const import DOMAIN
 
 CLIMATE = "climate.vent_unit_1"
@@ -164,3 +165,81 @@ async def test_no_units_no_work_no_new_entities(hass: HomeAssistant, climate: An
         for e in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     )
     assert base == 5  # reason, mode, fan, house humid, peak (WC): the same as before K-2
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_removed_unit_loses_its_entity(hass: HomeAssistant) -> None:
+    _states(hass)
+    _unit(hass, UNIT_A, "heat", 26)
+    _unit(hass, UNIT_B, "heat", 20)
+    entry = _entry(hass, {"hvac_units": [UNIT_A, UNIT_B]})
+    await _setup(hass, entry)
+    assert _sensor(hass, entry, UNIT_B) is not None
+    (sub,) = [s for s in entry.subentries.values() if s.subentry_type == "climate"]
+    hass.config_entries.async_update_subentry(entry, sub, data={"hvac_units": [UNIT_A]})
+    await hass.async_block_till_done()
+    assert _sensor(hass, entry, UNIT_A).state == "over_cap"
+    reg = er.async_get(hass)
+    assert reg.async_get_entity_id("sensor", DOMAIN, f"{sub.subentry_id}_hvac_cap_{UNIT_B}") is None
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_climate_failure_does_not_stop_the_ventilation_update(
+    hass: HomeAssistant, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _states(hass)
+    _unit(hass, UNIT_A, "heat", 26)
+    entry = _entry(hass, {"hvac_units": [UNIT_A]})
+    await _setup(hass, entry)
+    c = entry.runtime_data.controller
+    assert c.hvac is not None
+    heard = []
+    c.add_listener(lambda: heard.append(1))
+    log_before = len(c.log)
+
+    def boom(*args: Any) -> None:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(runtime, "decide_hvac", boom)
+    hass.states.async_set(WC, "80")  # a peak: the ventilation decision changes
+    await hass.async_block_till_done()
+    assert c.hvac is None
+    assert heard  # listeners still ran
+    assert len(c.log) > log_before  # the ventilation log still ran
+    assert c.decision is not None
+
+
+@pytest.mark.freeze_time(NOON)
+@pytest.mark.parametrize(
+    ("attrs", "expected"),
+    [
+        ({"unit_of_measurement": "W"}, True),
+        ({"unit_of_measurement": "kW"}, True),
+        ({"unit_of_measurement": "BTU/h"}, None),
+        ({}, None),
+    ],
+)
+async def test_power_unit_is_w_or_kw_only(
+    hass: HomeAssistant, attrs: dict, expected: bool | None
+) -> None:
+    _states(hass)
+    _unit(hass, UNIT_A, "heat", 22)  # no action: the meter decides
+    hass.states.async_set(
+        POWER, "900" if attrs.get("unit_of_measurement") != "kW" else "0.9", attrs
+    )
+    entry = _entry(hass, {"hvac_units": [UNIT_A], "hvac_power_sensor": POWER})
+    await _setup(hass, entry)
+    assert _sensor(hass, entry, UNIT_A).attributes["heating_active"] is expected
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_sensor_name_uses_the_registry_name(hass: HomeAssistant) -> None:
+    reg = er.async_get(hass)
+    reg.async_get_or_create(
+        "climate", "test", "a", suggested_object_id="split_a", original_name="Registry A"
+    )
+    _states(hass)
+    _unit(hass, UNIT_A, "heat", 26, friendly_name="State A")
+    entry = _entry(hass, {"hvac_units": [UNIT_A]})
+    await _setup(hass, entry)
+    assert _sensor(hass, entry, UNIT_A).name.endswith("Heating cap Registry A")

@@ -323,11 +323,6 @@
         }
       },
       "error": {
-        "invalid_room": "Indique o nome da divisão.",
-        "off_above_on": "O nível de fim não pode exceder o nível de início.",
-        "hold_above_start": "O Δ de manutenção não pode exceder o Δ de arranque.",
-        "room_exists": "Já existe uma divisão húmida com este nome.",
-        "sensor_in_wet_room": "O sensor {error} já é sensor de uma divisão húmida. Um sensor pode estar numa divisão húmida ou nas divisões da casa, não nos dois.",
         "invalid_config": "Configuração inválida: {error}"
       },
       "abort": {

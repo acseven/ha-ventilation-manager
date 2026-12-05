@@ -315,7 +315,11 @@ class Controller:
                 self._save()
         self.decision = decision
         self.bypass = bypass
-        self._evaluate_hvac(inputs.now)
+        try:
+            self._evaluate_hvac(inputs.now)
+        except Exception:  # the climate shadow must never stop the ventilation update
+            _LOGGER.exception("Climate shadow evaluation failed")
+            self.hvac = None
         self._log(inputs.now, decision, inputs)
         self._check_silence(inputs.now)
         for cb in list(self._listeners):
@@ -345,7 +349,10 @@ class Controller:
             self.hvac_current[entity] = self._temperature(s, attrs.get("current_temperature")).value
         power = self._get(b.hvac_power)
         watts = power and _float(power.state)
-        if watts is not None and power.attributes.get("unit_of_measurement") == "kW":
+        unit = power.attributes.get("unit_of_measurement") if power else None
+        if unit not in ("W", "kW"):  # any other or missing unit: no reading
+            watts = None
+        elif watts is not None and unit == "kW":
             watts *= 1000
         self.hvac, self._hvac_state = decide_hvac(
             self._hvac_cfg, HvacInputs(tuple(units), _seen(power, watts)), self._hvac_state, now

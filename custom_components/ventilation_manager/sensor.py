@@ -8,6 +8,7 @@ from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import VentConfigEntry
@@ -23,10 +24,23 @@ async def async_setup_entry(
     if entry.runtime_data.config is not None and entry.runtime_data.config.bypass is not None:
         add([BypassSensor(entry, "bypass")])
     controller = entry.runtime_data.controller
-    if controller is not None and controller.bindings.hvac_units:
-        sub = next(s for s in entry.subentries.values() if s.subentry_type == SUB_CLIMATE)
+    sub = next((s for s in entry.subentries.values() if s.subentry_type == SUB_CLIMATE), None)
+    if controller is None or sub is None:
+        return
+    units = controller.bindings.hvac_units
+    # A unit removed from the subentry leaves its registry entry: drop it.
+    reg = er.async_get(hass)
+    prefix = f"{sub.subentry_id}_hvac_cap_"
+    for e in er.async_entries_for_config_entry(reg, entry.entry_id):
+        if (
+            e.domain == "sensor"
+            and e.unique_id.startswith(prefix)
+            and e.unique_id[len(prefix) :] not in units
+        ):
+            reg.async_remove(e.entity_id)
+    if units:
         add(
-            [HvacCapSensor(entry, sub.subentry_id, u) for u in controller.bindings.hvac_units],
+            [HvacCapSensor(entry, sub.subentry_id, u) for u in units],
             config_subentry_id=sub.subentry_id,
         )
 
@@ -87,8 +101,11 @@ class HvacCapSensor(VentEntity, SensorEntity):
         super().__init__(entry, "hvac_cap", subentry_id, "Climate")
         self.unit = unit
         self._attr_unique_id = f"{subentry_id}_hvac_cap_{unit}"
-        state = self.controller.hass.states.get(unit)
-        self._attr_translation_placeholders = {"unit": state.name if state else unit}
+        hass = self.controller.hass
+        reg = er.async_get(hass).async_get(unit)
+        state = hass.states.get(unit)
+        name = (reg and (reg.name or reg.original_name)) or (state and state.name) or unit
+        self._attr_translation_placeholders = {"unit": name}
 
     def _decision(self):
         d = self.controller.hvac
