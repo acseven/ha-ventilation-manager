@@ -23,6 +23,7 @@ from .engine.backtest import parse_speed
 from .engine.bypass import decide_bypass
 from .engine.decide import decide
 from .engine.model import (
+    TICK,
     Bypass,
     BypassDecision,
     Climate,
@@ -63,7 +64,6 @@ _SINCE_FIELDS = dict.fromkeys(
 
 STORE_VERSION = 1
 SAVE_DELAY = 10  # seconds
-TICK = timedelta(minutes=1)
 CAL_MAX_AGE = timedelta(hours=3)  # older: the calendar source is silent (no events)
 CAL_REFRESH = timedelta(minutes=15)  # the tick refreshes an older calendar cache
 SHADOW_SAVE = 10  # counted shadow minutes between store writes

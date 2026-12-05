@@ -26,8 +26,9 @@ def pp(
 ) -> Inputs:
     """Away inputs; house is `delta` g/m³ above outside (outside 9.0)."""
     arrival = kw.pop("arrival", None)
+    kw.setdefault("unit", Speed.HIGH)
     return replace(
-        inputs(now, unit=Speed.HIGH, house_ah=9.0 + delta, **kw),
+        inputs(now, house_ah=9.0 + delta, **kw),
         occupancy=occ,
         last_away_day=last,
         arrival_at=arrival,
@@ -89,10 +90,10 @@ def test_stops_at_window_end() -> None:
 
 def test_stops_after_two_hours_across_two_runs() -> None:
     cfg = Config(pre_purge_end=time(23, 0))
-    first = minutes(at(9, 0), 61)  # 60 min counted
+    first = minutes(at(9, 0), 61)  # 60 min counted, plus the interval before the dry step
     gap = pp(at(10, 5), delta=0.0)  # a dry spell: not counted
     second = minutes(at(10, 10), 61)  # 60 min more: spent
-    d, state = run([*first, gap, *second[:-1]], cfg=cfg)
+    d, state = run([*first, gap, *second[:-2]], cfg=cfg)
     assert d.reason.startswith("pre-purge: Δ 1.0 g/m³, 1 min left")
     d, state = run([*first, gap, *second], cfg=cfg)
     assert not d.reason.startswith("pre-purge")
@@ -175,3 +176,40 @@ def test_naive_last_away_day_input_is_a_date_not_a_time() -> None:
     naive = replace(pp(at(10, 0)), now=datetime(2026, 1, 15, 10, 0))
     with pytest.raises(ValueError, match="timezone-aware"):
         run([naive])
+
+
+def test_flapping_delta_cannot_exceed_the_cap() -> None:
+    cfg = Config(pre_purge_end=time(23, 0))
+    steps = [
+        pp(at(9, 0) + timedelta(minutes=i), delta=1.0 if i % 2 == 0 else 0.0) for i in range(600)
+    ]
+    _, state = run(steps, cfg=cfg)
+    assert state.pre_purge_used_s == 7200  # the last interval before each stop counts too
+
+
+def test_last_interval_before_a_stop_counts() -> None:
+    _, state = run([pp(at(10, 0)), pp(at(10, 1)), pp(at(10, 2), delta=0.0)])
+    assert state.pre_purge_used_s == 120
+    _, state = run([pp(at(10, 0)), pp(at(10, 1), arrival=at(10, 1))])
+    assert state.pre_purge_used_s == 60
+
+
+def test_unit_unavailable_does_not_count() -> None:
+    _, state = run([pp(at(10, 0)), pp(at(10, 1), unit=None), pp(at(10, 2), unit=None)])
+    assert state.pre_purge_used_s == 0
+    d, state = run([pp(at(10, 0)), pp(at(10, 1), unit=None)])
+    assert not d.reason.startswith("pre-purge")
+    assert state.pre_purge_last is None
+
+
+def test_settle_holds_the_start_not_the_run() -> None:
+    def short(now: datetime) -> Inputs:  # a room goes silent: the room set changes
+        i = pp(now)
+        return replace(i, rooms={**i.rooms, "bedroom_1": Reading(None, now)})
+
+    d, _ = run([pp(at(10, 0)), short(at(10, 1))])
+    assert d.reason.startswith("pre-purge")  # already running: continues
+    d, _ = run([pp(at(9, 0), delta=0.0), short(at(9, 1))])
+    assert not d.reason.startswith("pre-purge")
+    d, _ = run([pp(at(9, 0), delta=0.0), short(at(9, 1)), short(at(9, 6))])
+    assert d.reason.startswith("pre-purge")

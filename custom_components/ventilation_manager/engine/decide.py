@@ -12,6 +12,7 @@ from datetime import UTC, datetime, timedelta
 from statistics import fmean
 
 from .model import (
+    TICK,
     Baseline,
     BoostKind,
     Climate,
@@ -51,7 +52,9 @@ def decide(cfg: Config, inp: Inputs, state: State) -> tuple[Decision, State]:
     state = _update_arrival(cfg, inp, state)
     state, house = _update_house(cfg, inp, state, mean, held or settle)
     state, party = _update_party(cfg, inp, state)
-    state, pre = _update_pre_purge(cfg, inp, state, mean, manual is None and not fault)
+    state, pre = _update_pre_purge(
+        cfg, inp, state, mean, manual is None and not fault, unit, held or settle
+    )
     if house.text and (missing := set(inp.rooms) - fresh):
         n = len(fresh)
         what = f"house mean of {n} rooms" if mean is not None else f"{n} rooms fresh"
@@ -531,45 +534,50 @@ def _update_arrival(cfg: Config, inp: Inputs, state: State) -> State:
 
 # --- pre-purge on the last away day ---------------------------------------------------
 
-PRE_PURGE_TICK = timedelta(minutes=1)  # the runtime's decision interval: caps a counted gap
-
 
 def _update_pre_purge(
-    cfg: Config, inp: Inputs, state: State, mean: float | None, free: bool
+    cfg: Config,
+    inp: Inputs,
+    state: State,
+    mean: float | None,
+    free: bool,
+    unit: Speed | None,
+    settle: str | None,
 ) -> tuple[State, _Note]:
     """Run the pre-purge while away on the last away day, in its window, with Δ above the
     house hold value, within the daily budget. `free`: no manual hold or safety. A boost,
-    an arrival latch or a stale input stops it; run time counts only while it runs."""
+    an arrival latch, a stale input or an unavailable unit stops it. Run time counts the
+    interval up to each decision that follows a running one (capped at `TICK`), except
+    while the unit is unavailable (nothing was sent). `settle` holds a start, not a run."""
     now = inp.now
     local = now.astimezone(cfg.tz)
-    stop = replace(state, pre_purge_last=None)
+    used, last = state.pre_purge_used_s, state.pre_purge_last
+    if state.pre_purge_day != local.date():
+        used, last = 0.0, None
+    running = last is not None
+    if last is not None and unit is not None:
+        used += min(now - last, TICK).total_seconds()
+    state = replace(state, pre_purge_day=local.date(), pre_purge_used_s=used, pre_purge_last=None)
     if (
         not free
+        or unit is None
         or state.boost_kind is not None
         or inp.occupancy is not Occupancy.AWAY
         or state.arrival_latched_at is not None
         or inp.last_away_day != local.date()
         or not cfg.pre_purge_start <= local.time() < cfg.pre_purge_end
+        or (settle and not running)
     ):
-        return stop, _Note()
+        return state, _Note()
     temp = inp.indoor_temp.fresh(now, cfg.age("indoor_temp"))
     outside = _abs(cfg, now, inp.outdoor_unit, "outdoor_unit")
     if outside is None:
         outside = _abs(cfg, now, inp.outdoor_weather, "outdoor_weather")
     if mean is None or temp is None or outside is None:
-        return stop, _Note()
-    delta = round(absolute_humidity(mean, temp) - outside, 2)
-    used, last = state.pre_purge_used_s, state.pre_purge_last
-    if state.pre_purge_day != local.date():
-        used, last = 0.0, None
-    state = replace(state, pre_purge_day=local.date(), pre_purge_used_s=used, pre_purge_last=None)
-    if delta <= cfg.house_hold_delta:
         return state, _Note()
-    if last is not None:  # it ran at the last decision: that interval counts
-        used += min(now - last, PRE_PURGE_TICK).total_seconds()
+    delta = round(absolute_humidity(mean, temp) - outside, 2)
     left = cfg.pre_purge_for.total_seconds() - used
-    state = replace(state, pre_purge_used_s=used)
-    if left <= 0:
+    if delta <= cfg.house_hold_delta or left <= 0:
         return state, _Note()
     text = f"pre-purge: Δ {delta:.1f} g/m³, {int(left // 60)} min left today"
     return replace(state, pre_purge_last=now), _Note(text)

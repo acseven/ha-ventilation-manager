@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from enum import IntEnum, StrEnum
 
+TICK = timedelta(minutes=1)  # decision interval of the HA layer; caps a counted run gap
+
 
 class Speed(StrEnum):
     """Fan speeds. `BOOST` is the unit's boost(max); the engine sends it only if configured."""
