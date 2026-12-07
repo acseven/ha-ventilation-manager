@@ -611,7 +611,12 @@ class Controller:
         # start time, and no attribute holds the report time. So the first last_reported seen
         # after load is a baseline, not a report; only a later one is. Until then: the report
         # time saved before the restart; none saved means unknown (stale), as for OwnTracks.
+        # An `unavailable` / `unknown` write (a restored entity before its integration adds it)
+        # is no report either: the baseline is taken again on the next real state.
         entity = s.entity_id
+        if s.state in ("unavailable", "unknown"):
+            self._tracker_base.pop(entity, None)
+            return self._tracker_seen.get(entity)
         base = self._tracker_base.setdefault(entity, s.last_reported)
         if s.last_reported > base and self._tracker_seen.get(entity) != s.last_reported:
             self._tracker_seen[entity] = s.last_reported
