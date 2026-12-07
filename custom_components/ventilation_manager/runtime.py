@@ -134,6 +134,10 @@ class Controller:
         self._unit_changed_at: datetime | None = None
         self._last_speed: Speed | None = None  # last speed that was not None
         self._out_since: datetime | None = None  # the presence clock (all trackers out since)
+        # Non-OwnTracks trackers: the first `last_reported` seen after load (a restart write,
+        # not a report) and the last real report time, saved so it survives a restart.
+        self._tracker_base: dict[str, datetime] = {}
+        self._tracker_seen: dict[str, datetime] = {}
         self._cal: dict[str, tuple[datetime, list[CalEvent]]] = {}  # calendar -> (read at, events)
         # Last calendar read attempt: a failed one is retried after `CAL_REFRESH`, not per tick.
         self._cal_tried: datetime | None = None
@@ -172,6 +176,15 @@ class Controller:
                 )
             except TypeError, ValueError:
                 self._out_since = None
+            seen = data.get("tracker_seen")
+            bound = {e for e, _ in self.bindings.trackers}
+            for entity, value in seen.items() if isinstance(seen, dict) else ():
+                try:
+                    at = datetime.fromisoformat(value)
+                except TypeError, ValueError:
+                    continue
+                if entity in bound and at.tzinfo is not None and at <= dt_util.utcnow():
+                    self._tracker_seen[entity] = at
         b = self.bindings
         watched = [
             e
@@ -473,6 +486,7 @@ class Controller:
             "log": self.log,
             "shadow": self.shadow,
             "out_since": self._out_since.isoformat() if self._out_since else None,
+            "tracker_seen": {e: at.isoformat() for e, at in self._tracker_seen.items()},
             "saved_at": dt_util.utcnow().isoformat(),
         }
 
@@ -587,13 +601,22 @@ class Controller:
         return s is not None and s.state == "on"
 
     def _signal(self, kind: TrackerKind, s: HaState | None) -> datetime | None:
-        """The freshness signal of a tracker: the OwnTracks fix time, else its last report."""
+        """The freshness signal of a tracker: the OwnTracks fix time, else its last real report."""
         if s is None:
             return None
         if kind is TrackerKind.OWNTRACKS:
             # OwnTracks: the fix time (aware datetime); absent means unknown, no fallback.
             return epoch_signal(s.attributes.get("update_timestamp"))
-        return s.last_reported
+        # Others (Companion): a restart sets last_reported, last_updated and last_changed to the
+        # start time, and no attribute holds the report time. So the first last_reported seen
+        # after load is a baseline, not a report; only a later one is. Until then: the report
+        # time saved before the restart; none saved means unknown (stale), as for OwnTracks.
+        entity = s.entity_id
+        base = self._tracker_base.setdefault(entity, s.last_reported)
+        if s.last_reported > base and self._tracker_seen.get(entity) != s.last_reported:
+            self._tracker_seen[entity] = s.last_reported
+            self._save()
+        return self._tracker_seen.get(entity)
 
     def _occupancy(self, now: datetime) -> tuple[Occupancy, str]:
         """The one occupancy for the engine and its source: helpers > calendar > presence."""

@@ -73,6 +73,10 @@ Planned keys:
 - One `Controller` per loaded entry: reads the bound entities (`last_reported` is the seen time,
   `unavailable` / non-numeric is `None`), runs `decide()` on each state change of a bound entity
   and on a 1-min timer, notifies the entities.
+- Tracker freshness: OwnTracks uses its fix time (`update_timestamp`). Other trackers have no
+  report-time attribute, and a restart sets `last_reported` to the start time, so the first
+  `last_reported` seen after load is a baseline only; a later one is a report. The last report
+  time is saved (`tracker_seen`); none saved means unknown (stale).
 - The unit speed is the climate entity's `fan_mode` text (`engine.backtest.parse_speed`):
   "speed 1, low" / "speed 2, medium" / "speed 3, high"; "speed 3 temporary override" is a timer
   boost (BOOST, read as a manual change: the engine never sends BOOST). A gap (None) is not a
