@@ -19,6 +19,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.ventilation_manager import runtime
 from custom_components.ventilation_manager.const import DOMAIN
 from custom_components.ventilation_manager.engine.model import Speed
+from custom_components.ventilation_manager.engine.presence import TrackerKind
 
 CLIMATE = "climate.vent_unit_1"
 DRY = ["sensor.room_a_rh", "sensor.room_b_rh", "sensor.room_c_rh"]
@@ -332,6 +333,149 @@ async def test_out_since_survives_a_restart(
     assert _result(entry) == (Speed.MEDIUM, "")  # 5 h 59 min after the first "out"
     await _tick(hass, freezer, 2)  # 6 h 01 min: not 6 h after the restart
     assert _result(entry) == (Speed.LOW, "presence")
+
+
+async def _restart(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """A Home Assistant restart: the entry stops, every tracker is written again (same state
+    and attributes, but a new last_reported), the entry starts."""
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    for entity in (OWNTRACKS, COMPANION):
+        if (s := hass.states.get(entity)) is not None:
+            hass.states.async_remove(entity)
+            hass.states.async_set(entity, s.state, s.attributes)
+    await _setup(hass, entry)
+
+
+def _signal(entry: MockConfigEntry, hass: HomeAssistant) -> datetime | None:
+    controller = entry.runtime_data.controller
+    return controller._signal(TrackerKind.COMPANION, hass.states.get(COMPANION))
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_restart_does_not_refresh_a_stuck_companion_tracker(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = _entry(hass, trackers_owntracks=[OWNTRACKS], trackers_companion=[COMPANION])
+    _states(hass)
+    hass.states.async_set(COMPANION, "not_home")
+    await _setup(hass, entry)
+    await _tick(hass, freezer, 1)
+    hass.states.async_set(COMPANION, "not_home")  # its last report
+    await hass.async_block_till_done()
+    reported = dt_util.utcnow()
+    await _tick(hass, freezer, 5 * 60)  # then silent for 5 h
+    await _restart(hass, entry)
+    _tracker(hass, OWNTRACKS)
+    await hass.async_block_till_done()
+    assert hass.states.get(COMPANION).last_reported == dt_util.utcnow()  # the restart write
+    assert _signal(entry, hass) == reported  # not the restart: stale
+    assert entry.runtime_data.controller._out_since is None  # the away clock does not start
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_live_companion_tracker_stays_fresh_across_a_restart(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = _entry(hass, trackers_owntracks=[OWNTRACKS], trackers_companion=[COMPANION])
+    _states(hass)
+    hass.states.async_set(COMPANION, "not_home")
+    await _setup(hass, entry)
+    await _tick(hass, freezer, 1)
+    hass.states.async_set(COMPANION, "not_home")
+    await hass.async_block_till_done()
+    reported = dt_util.utcnow()
+    await _tick(hass, freezer, 10)
+    await _restart(hass, entry)
+    _tracker(hass, OWNTRACKS)
+    await hass.async_block_till_done()
+    assert _signal(entry, hass) == reported  # the saved report: still fresh
+    assert entry.runtime_data.controller._out_since == dt_util.utcnow()  # the clock starts
+    await _tick(hass, freezer, 1)
+    hass.states.async_set(COMPANION, "not_home")  # a new report after the restart
+    await hass.async_block_till_done()
+    assert _signal(entry, hass) == dt_util.utcnow()
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_companion_tracker_without_a_saved_report_is_unknown(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    entry = _entry(hass, trackers_owntracks=[OWNTRACKS], trackers_companion=[COMPANION])
+    _states(hass)
+    hass.states.async_set(COMPANION, "not_home")  # there before the first start
+    await _setup(hass, entry)
+    _tracker(hass, OWNTRACKS)
+    await hass.async_block_till_done()
+    assert _signal(entry, hass) is None  # no report seen yet: unknown
+    assert entry.runtime_data.controller._out_since is None
+    await _tick(hass, freezer, 1)
+    hass.states.async_set(COMPANION, "not_home")
+    await hass.async_block_till_done()
+    assert _signal(entry, hass) == dt_util.utcnow()
+    await _tick(hass, freezer, 1)  # a same-state report is seen on the next tick
+    assert entry.runtime_data.controller._out_since is not None
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_unavailable_restore_then_old_state_stays_stale(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    """After a restart HA can restore the tracker as `unavailable` before its integration adds
+    it with its old state: neither write is a report."""
+    entry = _entry(hass, trackers_owntracks=[OWNTRACKS], trackers_companion=[COMPANION])
+    _states(hass)
+    hass.states.async_set(COMPANION, "not_home")
+    await _setup(hass, entry)
+    await _tick(hass, freezer, 1)
+    hass.states.async_set(COMPANION, "not_home")  # its last report
+    await hass.async_block_till_done()
+    reported = dt_util.utcnow()
+    await _tick(hass, freezer, 5 * 60)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass.states.async_remove(COMPANION)
+    hass.states.async_set(COMPANION, "unavailable")  # restored before the integration adds it
+    await _setup(hass, entry)
+    await _tick(hass, freezer, 1)
+    hass.states.async_set(COMPANION, "not_home")  # the integration adds it: its old state
+    _tracker(hass, OWNTRACKS)
+    await hass.async_block_till_done()
+    await _tick(hass, freezer, 1)
+    assert _signal(entry, hass) == reported  # still the report before the restart: stale
+    assert entry.runtime_data.controller._out_since is None
+
+
+@pytest.mark.freeze_time(NOON)
+async def test_saved_reports_of_unbound_naive_or_future_times_are_dropped(
+    hass: HomeAssistant, hass_storage: dict
+) -> None:
+    entry = _entry(hass, trackers_owntracks=[OWNTRACKS], trackers_companion=[COMPANION])
+    key = f"{DOMAIN}.{entry.entry_id}"
+    good = (dt_util.utcnow() - timedelta(minutes=5)).isoformat()
+    cases = {
+        "device_tracker.removed_c": good,  # renamed or removed: no longer bound
+        COMPANION: "2026-01-15T19:55:00",  # naive
+    }
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {}}
+    hass_storage[key]["data"] = {"saved_at": dt_util.utcnow().isoformat(), "tracker_seen": cases}
+    _states(hass)
+    await _setup(hass, entry)
+    assert entry.runtime_data.controller._tracker_seen == {}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    future = (dt_util.utcnow() + timedelta(hours=1)).isoformat()
+    hass_storage[key]["data"] = {
+        "saved_at": dt_util.utcnow().isoformat(),
+        "tracker_seen": {COMPANION: future},
+    }
+    await _setup(hass, entry)
+    assert entry.runtime_data.controller._tracker_seen == {}
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    hass_storage[key]["data"] = {
+        "saved_at": dt_util.utcnow().isoformat(),
+        "tracker_seen": {COMPANION: good},
+    }
+    await _setup(hass, entry)
+    saved = entry.runtime_data.controller._tracker_seen
+    assert saved == {COMPANION: datetime.fromisoformat(good)}  # a good one is kept
 
 
 @pytest.mark.freeze_time(NOON)

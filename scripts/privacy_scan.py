@@ -52,6 +52,7 @@ ALLOWED_IDS = {
     "device_tracker.own_a",
     "device_tracker.comp_b",
     "device_tracker.other_c",
+    "device_tracker.removed_c",
     "sensor.hall_co2",
     "weather.home_a",
     "climate.set_fan_mode",  # HA action
