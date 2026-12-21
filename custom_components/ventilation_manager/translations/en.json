@@ -178,7 +178,7 @@
             "peak_night_speed": "Peak speed at night"
           },
           "data_description": {
-            "base_speed": "Speed when no rule asks for more. Peaks and house boost still raise it."
+            "base_speed": "Normal speed. Peaks can raise it."
           }
         },
         "reconfigure": {
@@ -192,7 +192,7 @@
             "peak_night_speed": "Peak speed at night"
           },
           "data_description": {
-            "base_speed": "Speed when no rule asks for more. Peaks and house boost still raise it."
+            "base_speed": "Normal speed. Peaks can raise it."
           }
         }
       },

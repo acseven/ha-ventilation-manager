@@ -178,7 +178,7 @@
             "peak_night_speed": "Velocidade dos picos à noite"
           },
           "data_description": {
-            "base_speed": "Velocidade quando nenhuma regra pede mais. Os picos e o reforço da casa continuam a subir a velocidade."
+            "base_speed": "Velocidade normal. Os picos podem aumentá-la."
           }
         },
         "reconfigure": {
@@ -192,7 +192,7 @@
             "peak_night_speed": "Velocidade dos picos à noite"
           },
           "data_description": {
-            "base_speed": "Velocidade quando nenhuma regra pede mais. Os picos e o reforço da casa continuam a subir a velocidade."
+            "base_speed": "Velocidade normal. Os picos podem aumentá-la."
           }
         }
       },
