@@ -13,6 +13,7 @@ from .const import (
     CONF_ARRIVAL,
     CONF_AUTO_CMD,
     CONF_AWAY_HELPER,
+    CONF_BASE_SPEED,
     CONF_BYPASS_POSITION,
     CONF_CLIMATE,
     CONF_CO2,
@@ -114,6 +115,7 @@ DEFAULTS: Mapping[str, Mapping[str, Any]] = {
         CONF_NIGHT_START: _hms(_D.peak_night.start),
         CONF_NIGHT_END: _hms(_D.peak_night.end),
         CONF_NIGHT_SPEED: str(_D.peak_night_speed),
+        CONF_BASE_SPEED: str(_D.base_speed),
     },
     SUB_BYPASS: {
         CONF_SETPOINT: _B.setpoint,
@@ -250,6 +252,7 @@ def build(
             _time(sched, SUB_SCHEDULE, CONF_NIGHT_START), _time(sched, SUB_SCHEDULE, CONF_NIGHT_END)
         ),
         peak_night_speed=Speed(_get(sched, SUB_SCHEDULE, CONF_NIGHT_SPEED)),
+        base_speed=Speed(_get(sched, SUB_SCHEDULE, CONF_BASE_SPEED)),
         room_max_age=room_max_age,
         input_max_age={
             **_D.input_max_age,

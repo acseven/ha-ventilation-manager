@@ -170,21 +170,29 @@
         "user": {
           "title": "Horário",
           "data": {
+            "base_speed": "Velocidade base",
             "quiet_start": "Início das horas de silêncio",
             "quiet_end": "Fim das horas de silêncio",
             "peak_night_start": "Início da janela noturna dos picos",
             "peak_night_end": "Fim da janela noturna dos picos",
             "peak_night_speed": "Velocidade dos picos à noite"
+          },
+          "data_description": {
+            "base_speed": "Velocidade normal. Os picos podem aumentá-la."
           }
         },
         "reconfigure": {
           "title": "Horário",
           "data": {
+            "base_speed": "Velocidade base",
             "quiet_start": "Início das horas de silêncio",
             "quiet_end": "Fim das horas de silêncio",
             "peak_night_start": "Início da janela noturna dos picos",
             "peak_night_end": "Fim da janela noturna dos picos",
             "peak_night_speed": "Velocidade dos picos à noite"
+          },
+          "data_description": {
+            "base_speed": "Velocidade normal. Os picos podem aumentá-la."
           }
         }
       },

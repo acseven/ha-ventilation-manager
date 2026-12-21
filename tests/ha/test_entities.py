@@ -516,6 +516,28 @@ async def test_holiday_runs_a_low_base_and_keeps_the_peaks(
     assert entry.runtime_data.controller.decision.reason.startswith("peak")
 
 
+@pytest.mark.freeze_time(NOON)
+async def test_holiday_keeps_low_with_base_high(hass: HomeAssistant) -> None:
+    entry = _entry(
+        hass,
+        extra=[
+            {
+                "subentry_type": "schedule",
+                "data": {"base_speed": "high"},
+                "title": "schedule",
+                "unique_id": None,
+            }
+        ],
+    )
+    _states(hass, wc=50.0)
+    await _setup(hass, entry)
+    controller = entry.runtime_data.controller
+    assert controller.config.base_speed is Speed.HIGH
+    await _select(hass, entry, "holiday")
+    d = controller.decision
+    assert (d.speed, d.target) == ("low", "low") and d.reason.startswith("holiday: base"), d
+
+
 async def _act(hass: HomeAssistant, service: str, **data) -> dict | None:
     return await hass.services.async_call(
         DOMAIN, service, data, blocking=True, return_response=service == "get_decisions"

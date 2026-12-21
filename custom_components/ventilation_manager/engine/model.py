@@ -21,6 +21,14 @@ class Speed(StrEnum):
     BOOST = "boost"
 
 
+_RANK = {Speed.LOW: 0, Speed.MEDIUM: 1, Speed.HIGH: 2, Speed.BOOST: 3}
+
+
+def at_least(speed: Speed, floor: Speed) -> Speed:
+    """The higher of the two speeds (a raise rule never runs below the base)."""
+    return speed if _RANK[speed] >= _RANK[floor] else floor
+
+
 class Priority(IntEnum):
     """Decision priority; lower value wins."""
 

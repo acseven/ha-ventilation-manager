@@ -62,6 +62,20 @@ def test_schedule_and_outside_values() -> None:
     assert b.weather == "weather.home_a"
 
 
+def test_base_speed_default_without_the_key_or_the_subentry() -> None:
+    house = ("house", {"room_sensors": DRY})
+    cfg, _ = build(UNIT, [wet("WC"), house], UTC)  # no schedule subentry
+    assert cfg.base_speed is Speed.MEDIUM
+    cfg, _ = build(UNIT, [wet("WC"), ("schedule", {"quiet_start": "23:00:00"}), house], UTC)
+    assert cfg.base_speed is Speed.MEDIUM  # no base_speed key: the default
+
+
+def test_base_speed_from_the_schedule_subentry() -> None:
+    house = ("house", {"room_sensors": DRY})
+    cfg, _ = build(UNIT, [wet("WC"), ("schedule", {"base_speed": "low"}), house], UTC)
+    assert cfg.base_speed is Speed.LOW
+
+
 def test_house_max_age_is_for_room_sensors_only() -> None:
     house = ("house", {"room_sensors": DRY, "max_age": 20})
     cfg, _ = build(UNIT, [wet("WC"), house], UTC)

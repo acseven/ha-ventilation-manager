@@ -43,6 +43,7 @@ CONF_QUIET_END = "quiet_end"
 CONF_NIGHT_START = "peak_night_start"
 CONF_NIGHT_END = "peak_night_end"
 CONF_NIGHT_SPEED = "peak_night_speed"
+CONF_BASE_SPEED = "base_speed"
 # bypass (remote command names: no default, unused while commands are off)
 CONF_BYPASS_POSITION = "bypass_position_sensor"
 CONF_SETPOINT = "setpoint"  # °C

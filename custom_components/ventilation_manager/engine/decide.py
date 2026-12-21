@@ -24,6 +24,7 @@ from .model import (
     Reading,
     Speed,
     State,
+    at_least,
 )
 from .psychro import absolute_humidity
 
@@ -606,9 +607,10 @@ def _choose(
 
     if state.boost_kind is BoostKind.PEAK:
         assert state.boost_started is not None
-        speed = peak_speed(cfg, now, state.boost_started)
+        raw = peak_speed(cfg, now, state.boost_started)
+        speed = at_least(raw, cfg.base_speed)
         end = state.boost_started + cfg.boost_total_for
-        if speed is Speed.BOOST:
+        if raw is Speed.BOOST:
             end = state.boost_started + cfg.boost_max_for
         end = min(end, _next_edge(cfg, now)).astimezone(UTC)
         text = f"{peak.text}; night: {speed}" if _night(cfg, now) else peak.text
@@ -620,12 +622,13 @@ def _choose(
     if state.boost_kind is BoostKind.HOUSE:
         if house.stale:
             return Decision(None, None, house.text, Priority.HOUSE)
-        return Decision(cfg.house_speed, cfg.house_speed, house.text, Priority.HOUSE)
+        speed = at_least(cfg.house_speed, cfg.base_speed)
+        return Decision(speed, speed, house.text, Priority.HOUSE)
 
     notes = "; ".join(n.text for n in (peak, house) if n.text)
     suffix = f"; {notes}" if notes else ""
     if pre.text:
-        speed = cfg.pre_purge_speed
+        speed = at_least(cfg.pre_purge_speed, cfg.base_speed)
         return Decision(speed, speed, pre.text + suffix, Priority.SCHEDULE)
     local = now.astimezone(cfg.tz).time()
     arrived = state.arrival_latched_at
@@ -634,7 +637,7 @@ def _choose(
         if now < end:
             left = _minutes(end - now)
             reason = f"arrival: purge {left} min left (flag {_hm(cfg, arrived)}){suffix}"
-            speed = cfg.arrival_purge_speed
+            speed = at_least(cfg.arrival_purge_speed, cfg.base_speed)
             return Decision(speed, speed, reason, Priority.SCHEDULE)
         if occupancy is Occupancy.AWAY:
             occupancy = Occupancy.NORMAL  # arrived: away no longer lowers the base

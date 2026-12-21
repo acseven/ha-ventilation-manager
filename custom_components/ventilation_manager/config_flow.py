@@ -32,6 +32,7 @@ from .const import (
     CONF_ARRIVAL,
     CONF_AUTO_CMD,
     CONF_AWAY_HELPER,
+    CONF_BASE_SPEED,
     CONF_BYPASS_POSITION,
     CONF_CLIMATE,
     CONF_CO2,
@@ -199,6 +200,7 @@ def _schema(kind: str) -> vol.Schema:
             )
         )
         fields = {
+            vol.Required(CONF_BASE_SPEED, default=d[CONF_BASE_SPEED]): speeds,
             vol.Required(CONF_QUIET_START, default=d[CONF_QUIET_START]): TimeSelector(),
             vol.Required(CONF_QUIET_END, default=d[CONF_QUIET_END]): TimeSelector(),
             vol.Required(CONF_NIGHT_START, default=d[CONF_NIGHT_START]): TimeSelector(),

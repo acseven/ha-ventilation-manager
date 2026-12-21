@@ -213,3 +213,9 @@ def test_settle_holds_the_start_not_the_run() -> None:
     assert not d.reason.startswith("pre-purge")
     d, _ = run([pp(at(9, 0), delta=0.0), short(at(9, 1)), short(at(9, 6))])
     assert d.reason.startswith("pre-purge")
+
+
+def test_pre_purge_runs_high_with_base_high() -> None:
+    d, _ = run([pp(at(10, 0))], cfg=Config(base_speed=Speed.HIGH))
+    assert (d.target, d.priority) == (Speed.HIGH, Priority.SCHEDULE)
+    assert d.reason.startswith("pre-purge: Δ 1.0 g/m³, 120 min left today")

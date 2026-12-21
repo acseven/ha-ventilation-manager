@@ -87,3 +87,11 @@ def test_co2_naive_time_rejected() -> None:
     naive = Reading(800.0, datetime(2026, 1, 15, 12, 0))
     with pytest.raises(ValueError, match="co2.seen"):
         decide(Config(), Inputs(now=at(12, 0), co2=naive), State())
+
+
+def test_away_keeps_low_with_base_high() -> None:
+    d, _ = run(
+        [occupied(Occupancy.AWAY, now=at(12, 0), unit=Speed.HIGH)],
+        cfg=Config(base_speed=Speed.HIGH),
+    )
+    assert (d.speed, d.priority) == (Speed.LOW, Priority.SCHEDULE)
