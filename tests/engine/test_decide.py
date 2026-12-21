@@ -19,6 +19,7 @@ from custom_components.ventilation_manager.engine.model import (
     Speed,
     State,
     Window,
+    at_least,
 )
 from tests.engine.helpers import at, inputs, run
 
@@ -623,3 +624,47 @@ def test_check_rooms() -> None:
         Config().check_rooms(("living", "wc", "kitchen"))
     with pytest.raises(ValueError, match="unknown rooms \\['living_room'\\]"):
         Config(room_max_age={"living_room": timedelta(hours=5)}).check_rooms(rooms)
+
+
+# --- base speed option -----------------------------------------------------------------
+
+
+@pytest.mark.parametrize("speed", [Speed.LOW, Speed.MEDIUM, Speed.HIGH])
+def test_base_speed_is_the_target(speed: Speed) -> None:
+    d, _ = run([inputs(at(12, 0))], cfg=Config(base_speed=speed))
+    assert (d.target, d.priority) == (speed, Priority.BASE)
+
+
+def test_base_low_keeps_the_day_peak_at_high() -> None:
+    d, s = run([inputs(at(12, 0), wc_up=WC_ON)], cfg=Config(base_speed=Speed.LOW))
+    assert (s.boost_kind, d.speed, d.priority) == (BoostKind.PEAK, Speed.HIGH, Priority.PEAK)
+
+
+def test_base_low_night_peak_stays_at_the_night_speed() -> None:
+    d, _ = run([inputs(at(23, 0), wc_up=WC_ON)], cfg=Config(base_speed=Speed.LOW))
+    assert (d.target, d.reason) == (Speed.MEDIUM, "peak: wc over house mean; night: medium")
+
+
+def test_base_high_floors_the_night_peak() -> None:
+    d, _ = run([inputs(at(23, 0), wc_up=WC_ON)], cfg=Config(base_speed=Speed.HIGH))
+    assert (d.speed, d.priority) == (Speed.HIGH, Priority.PEAK)
+    assert "night: high" in d.reason
+
+
+def test_base_low_holds_an_external_change_then_returns() -> None:
+    # The unit was set to high outside the engine: a 30 min hold, then the base (low).
+    cfg = Config(base_speed=Speed.LOW)
+    state = State(last_command=Speed.MEDIUM, last_command_at=at(11, 0))
+    d, s = run([inputs(at(12, 10), unit=Speed.HIGH, changed_at=at(12, 0))], state, cfg)
+    assert (d.speed, d.priority, d.until) == (None, Priority.MANUAL, at(12, 30))
+    d, _ = run([inputs(at(12, 30), unit=Speed.HIGH, changed_at=at(12, 0))], s, cfg)
+    assert (d.speed, d.priority) == (Speed.LOW, Priority.BASE)
+
+
+@pytest.mark.parametrize(
+    ("speed", "floor"),
+    [(speed, floor) for speed in Speed for floor in Speed],
+)
+def test_at_least_all_pairs(speed: Speed, floor: Speed) -> None:
+    rank = {Speed.LOW: 0, Speed.MEDIUM: 1, Speed.HIGH: 2, Speed.BOOST: 3}
+    assert at_least(speed, floor) == (speed if rank[speed] >= rank[floor] else floor)

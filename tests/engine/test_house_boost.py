@@ -324,3 +324,9 @@ def test_weather_source_stale_after_60_min() -> None:
         old = replace(w, rh=replace(w.rh, seen=seen), temp=replace(w.temp, seen=seen))
         d, _ = run([replace(inp, outdoor_weather=old)])
         assert ("outdoor source: weather" in d.reason) is used, seen
+
+
+def test_base_low_keeps_house_boost_high() -> None:
+    d, s = run([inputs(at(12, 0), house_ah=12.5, outside=10.2)], cfg=Config(base_speed=Speed.LOW))
+    d, s = run([inputs(at(12, 30), house_ah=12.5, outside=10.2)], s, Config(base_speed=Speed.LOW))
+    assert (s.boost_kind, d.speed, d.priority) == (BoostKind.HOUSE, Speed.HIGH, Priority.HOUSE)

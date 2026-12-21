@@ -39,7 +39,8 @@ Planned keys:
   - `outside`: outdoor temperature and RH. Primary: the unit's own outdoor sensors. Fallback: a
     weather source, used while the primary is unknown / unavailable (it goes unknown after each
     `ramses_cc` reload). Confirmation delay for "outside air drier";
-  - `schedule`: night, 11h slowdown, bypass windows, quiet hours (default 22:00-07:00).
+  - `schedule`: night, 11h slowdown, bypass windows, quiet hours (default 22:00-07:00),
+    base speed (low / medium / high, default medium).
   - `climate` (R23 K-2, all optional, shadow only): split-unit `climate` entities, the HVAC power
     sensor, the heating cap (default 24 °C). The controller reads them into the K-1 engine
     (`engine/hvac.py`) on each update and shows one enum sensor per unit (over / within the cap /
@@ -201,7 +202,8 @@ Planned keys:
      Δ > 0.7); quiet hours (default 22:00-07:00) block start and hold, but not wet-room peaks
      and not while away (R30);
   5. schedule (night / day, 11h slowdown, bypass);
-  6. base speed.
+  6. base speed (schedule subentry, default medium); peak, house boost, pre-purge and
+     arrival purge never run below it; away, party and holiday keep their own speeds.
   One source decides the speed. Each change records its reason.
 - Humidity is compared in **absolute** terms (g/m³), computed in the engine from RH and
   temperature (Magnus formula, stdlib only). Δ = inside − outside. House boost: START when

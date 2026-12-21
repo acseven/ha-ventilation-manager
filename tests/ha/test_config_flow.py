@@ -7,6 +7,7 @@ from homeassistant.data_entry_flow import FlowResultType, InvalidData
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.ventilation_manager.const import DOMAIN
+from custom_components.ventilation_manager.engine.model import Speed
 
 CLIMATE = "climate.vent_unit_1"
 DRY = ["sensor.room_a_rh", "sensor.room_b_rh", "sensor.room_c_rh"]
@@ -268,3 +269,23 @@ async def test_unit_silence_is_at_least_60_minutes(hass: HomeAssistant) -> None:
         await hass.config_entries.flow.async_configure(r["flow_id"], data | {"silence_minutes": 59})
     r = await hass.config_entries.flow.async_configure(r["flow_id"], data | {"silence_minutes": 60})
     assert r["type"] is FlowResultType.CREATE_ENTRY
+
+
+async def test_schedule_subentry_base_speed(hass: HomeAssistant) -> None:
+    entry = await _entry(hass)
+    r = await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "schedule"), context={"source": SOURCE_USER}
+    )
+    assert r["type"] is FlowResultType.FORM
+    fields = {k.schema: k for k in r["data_schema"].schema}
+    assert next(iter(fields)) == "base_speed"  # the first field
+    assert fields["base_speed"].default() == "medium"
+    assert (await _add(hass, entry, "schedule", {"base_speed": "low"}))[
+        "type"
+    ] is FlowResultType.CREATE_ENTRY
+    (sched,) = [s for s in entry.subentries.values() if s.subentry_type == "schedule"]
+    assert sched.data["base_speed"] == "low"
+    r = await _edit(hass, entry, "schedule", {"base_speed": "low"})
+    assert (r["type"], r["reason"]) == (FlowResultType.ABORT, "reconfigure_successful")
+    assert entry.subentries[sched.subentry_id].data["base_speed"] == "low"
+    assert entry.runtime_data.config.base_speed is Speed.LOW

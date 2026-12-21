@@ -171,3 +171,12 @@ def test_naive_arrival_rejected() -> None:
 def test_config_rejects_zero_purge() -> None:
     with pytest.raises(ValueError, match="arrival_purge_for"):
         Config(arrival_purge_for=timedelta(0))
+
+
+def test_arrival_purge_runs_high_with_base_high() -> None:
+    d, _ = run(
+        [away(at(12, 0)), away(at(12, 10), arrival=at(12, 10))],
+        cfg=Config(base_speed=Speed.HIGH),
+    )
+    assert (d.target, d.priority) == (Speed.HIGH, Priority.SCHEDULE)
+    assert d.reason.split(";")[0] == "arrival: purge 120 min left (flag 12:10)"

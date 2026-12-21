@@ -170,21 +170,29 @@
         "user": {
           "title": "Schedule",
           "data": {
+            "base_speed": "Base speed",
             "quiet_start": "Quiet hours start",
             "quiet_end": "Quiet hours end",
             "peak_night_start": "Night peak window start",
             "peak_night_end": "Night peak window end",
             "peak_night_speed": "Peak speed at night"
+          },
+          "data_description": {
+            "base_speed": "Speed when no rule asks for more. Peaks and house boost still raise it."
           }
         },
         "reconfigure": {
           "title": "Schedule",
           "data": {
+            "base_speed": "Base speed",
             "quiet_start": "Quiet hours start",
             "quiet_end": "Quiet hours end",
             "peak_night_start": "Night peak window start",
             "peak_night_end": "Night peak window end",
             "peak_night_speed": "Peak speed at night"
+          },
+          "data_description": {
+            "base_speed": "Speed when no rule asks for more. Peaks and house boost still raise it."
           }
         }
       },
